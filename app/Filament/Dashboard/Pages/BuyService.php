@@ -35,6 +35,9 @@ class BuyService extends Page implements HasForms
     public ?array $data = [];
 
     #[\Livewire\Attributes\Locked]
+    public array $purchaseQuote = [];
+
+    #[\Livewire\Attributes\Locked]
     public ?string $submissionId = null;
 
     public function mount()
@@ -64,6 +67,7 @@ class BuyService extends Page implements HasForms
         }
 
         $this->submissionId = (string) Str::uuid();
+        $this->purchaseQuote = $this->quoteFor($this->service, auth()->user());
         $this->form->fill();
     }
     
@@ -344,6 +348,14 @@ class BuyService extends Page implements HasForms
         return null;
     }
 
+    private function quoteFor(Service $service, \App\Models\User $user): array
+    {
+        $quote = app(\App\Services\PricingService::class)->quote($service, $user);
+        $quote['price'] = $user->is_admin ? 0.0 : $quote['price'];
+
+        return ['service_id' => $service->id] + $quote;
+    }
+
     public function submit()
     {
         $this->service?->refresh();
@@ -403,18 +415,28 @@ class BuyService extends Page implements HasForms
                     throw ValidationException::withMessages(['data' => $service->unavailableReason()]);
                 }
 
-                $price = app(\App\Services\PricingService::class)->quote($service, $user)['price'];
+                $quote = $this->quoteFor($service, $user);
+                if ($this->purchaseQuote != $quote) {
+                    $this->purchaseQuote = $quote;
+                    throw ValidationException::withMessages([
+                        'data' => 'El precio cambió. Revisa el precio actualizado y confirma nuevamente.',
+                    ]);
+                }
+
+                $price = $quote['price'];
                 if (! $user->is_admin && $user->balance < $price) {
                     throw ValidationException::withMessages(['data' => 'Saldo insuficiente.']);
                 }
 
-                $order = Order::create([
+                $order = new Order([
                     'user_id' => $user->id,
                     'service_id' => $service->id,
                     'input_data' => $inputData,
                     'status' => 'pending',
                     'idempotency_key' => $idempotencyKey,
                 ]);
+                $order->expectedPurchaseQuote = $quote;
+                $order->save();
 
                 $admins = \App\Models\User::where('is_admin', true)->get();
                 foreach ($admins as $admin) {
@@ -444,6 +466,7 @@ class BuyService extends Page implements HasForms
             return redirect('/app/services'); 
             
         } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->purchaseQuote = $this->quoteFor($this->service->fresh(), $user->fresh());
             Notification::make()
                 ->title('No se pudo contratar el servicio')
                 ->body(collect($e->errors())->flatten()->first() ?? 'Este servicio no está disponible por el momento')

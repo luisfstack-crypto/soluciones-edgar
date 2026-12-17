@@ -107,6 +107,10 @@ class ServiceResource extends Resource
                     ->visible(fn (?Service $record): bool => $record !== null)
                     ->schema(fn (): array => Pages\EditService::tierPriceFields()),
 
+                Forms\Components\Section::make('Confirmación de precios')
+                    ->schema(static::lossConfirmationFields())
+                    ->visible(fn (Forms\Get $get) => self::losses($get('name') ?? 'Servicio', (float) $get('price'), (float) $get('cost'), $get('tier_prices') ?? []) !== []),
+
                 Forms\Components\Section::make('Horario de Disponibilidad')
                     ->schema([
                         Forms\Components\Toggle::make('has_schedule')
@@ -234,6 +238,48 @@ class ServiceResource extends Resource
                             ->addActionLabel('Agregar Campo Personalizado')
                     ]),
             ]);
+    }
+
+    public static function lossConfirmationFields(): array
+    {
+        $fields = [];
+        $fields[] = \Filament\Forms\Components\Placeholder::make('loss_summary')
+            ->label('Precios por debajo del costo')
+            ->content(function (\Filament\Forms\Get $get) {
+                $losses = self::losses($get('name') ?? 'Servicio', (float) $get('price'), (float) $get('cost'), $get('tier_prices') ?? []);
+                return new \Illuminate\Support\HtmlString('<ul class="list-disc pl-5 text-danger-600">'.implode('', array_map(
+                    fn (string $loss) => '<li>'.e($loss).'</li>', $losses
+                )).'</ul>');
+            })
+            ->visible(fn (\Filament\Forms\Get $get) => self::losses($get('name') ?? 'Servicio', (float) $get('price'), (float) $get('cost'), $get('tier_prices') ?? []) !== []);
+        $fields[] = \Filament\Forms\Components\Checkbox::make('confirm_losses')
+            ->label('Confirmo que deseo guardar todos los precios con pérdida indicados.')
+            ->visible(fn (\Filament\Forms\Get $get) => self::losses($get('name') ?? 'Servicio', (float) $get('price'), (float) $get('cost'), $get('tier_prices') ?? []) !== [])
+            ->default(false);
+        return $fields;
+    }
+
+    public static function losses(string $name, float $public, float $cost, array $prices): array
+    {
+        if ($cost === 0.0) {
+            return [];
+        }
+        $pricing = app(\App\Services\PricingService::class);
+        $losses = [];
+        if ($public < $cost) {
+            $losses[] = $pricing->lossDescription($name.' (Público)', $public, $cost);
+        }
+        foreach (\App\Models\PricingTier::where('is_default', false)->get() as $tier) {
+            $price = $prices[$tier->id] ?? $public;
+            if ($price === '') {
+                $price = $public;
+            }
+            if ((float) $price < $cost) {
+                $losses[] = $pricing->lossDescription($name.' ('.$tier->name.')', (float) $price, $cost);
+            }
+        }
+
+        return $losses;
     }
 
     public static function table(Table $table): Table

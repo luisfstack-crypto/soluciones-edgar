@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     @php
         $totalItems = count($data['requests'] ?? []);
-        $quote = app(\App\Services\PricingService::class)->quote($service, auth()->user());
+        $quote = $this->purchaseQuote;
         $servicePrice = $quote['price'];
         $totalCost = $totalItems * $servicePrice;
         $userBalance = (float) (auth()->user()->balance ?? 0);

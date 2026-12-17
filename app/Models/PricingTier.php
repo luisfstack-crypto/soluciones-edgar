@@ -14,6 +14,33 @@ class PricingTier extends Model
         'is_active' => 'boolean',
     ];
 
+    public function delete()
+    {
+        return $this->getConnection()->transaction(function () {
+            $tier = $this->newQuery()->lockForUpdate()->find($this->getKey());
+
+            if ($tier === null) {
+                return false;
+            }
+
+            foreach (['orders', 'recharge_promotions', 'service_tier_prices', 'users'] as $table) {
+                if ($this->getConnection()->table($table)->where('pricing_tier_id', $tier->id)->exists()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'pricing_tier' => 'Este nivel de tarifa está en uso. Desactívalo en lugar de eliminarlo.',
+                    ]);
+                }
+            }
+
+            if ($tier->is_default) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'pricing_tier' => 'No se puede eliminar el nivel de tarifa predeterminado.',
+                ]);
+            }
+
+            return parent::delete();
+        });
+    }
+
     public function prices()
     {
         return $this->hasMany(ServiceTierPrice::class);

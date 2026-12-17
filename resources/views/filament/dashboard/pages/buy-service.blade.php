@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     @php
-        $quote = app(\App\Services\PricingService::class)->quote($service, auth()->user());
+        $quote = $this->purchaseQuote;
         $userBalance = (float) (auth()->user()->balance ?? 0);
         $servicePrice = $quote['price'];
         $projectedBalance = $userBalance - $servicePrice;

@@ -12,11 +12,17 @@ class SyncDocMxOrders extends Command
 {
     protected $signature = 'docmx:sync-orders {--apply : Save status changes for matched orders}';
 
-    protected $description = 'Check pending and processing orders against DocMX (preview by default)';
+    protected $description = 'Check active orders and completed orders missing documents against DocMX (preview by default)';
 
     public function handle(DocMxService $docMx): int
     {
-        $orders = Order::query()->whereIn('status', ['pending', 'processing']);
+        $orders = Order::query()->where(function ($query) {
+            $query->whereIn('status', ['pending', 'processing'])
+                ->orWhere(function ($query) {
+                    $query->where('status', 'completed')
+                        ->where(fn ($query) => $query->whereNull('result_file_path')->orWhere('result_file_path', ''));
+                });
+        });
         $missingIds = (clone $orders)->whereNull('docmx_order_id')->count();
         $failed = 0;
 
@@ -31,14 +37,19 @@ class SyncDocMxOrders extends Command
                     continue;
                 }
 
-                if (! $update->advances($order->status)) {
+                if (! $update->advances($order->status) && ! $update->canRecoverDocument($order)) {
                     continue;
                 }
 
+                $recoverDocument = $update->canRecoverDocument($order);
                 if (! $this->option('apply')) {
-                    $this->line("Order {$order->id}: {$order->status} → {$update->status} (preview)");
+                    $this->line($recoverDocument
+                        ? "Order {$order->id}: recover missing document (preview)"
+                        : "Order {$order->id}: {$order->status} → {$update->status} (preview)");
                 } elseif ($update->applyTo($order)) {
-                    $this->info("Order {$order->id}: updated to {$update->status}");
+                    $this->info($recoverDocument
+                        ? "Order {$order->id}: recovered missing document"
+                        : "Order {$order->id}: updated to {$update->status}");
                 }
             } catch (Throwable $exception) {
                 $this->warn("Order {$order->id}: sync failed (" . $exception::class . ').');

@@ -127,14 +127,15 @@ class Order extends Model
             }
 
             $statusCode = $response->status();
-            $message = data_get($payload, 'message');
-            $update = DocMxOrderUpdate::fromPayload([
-                'status' => 'rejected',
-                'error_message' => is_string($message) ? "({$statusCode}) {$message}" : "HTTP {$statusCode}",
-            ]);
-            $update->applyTo($this);
+            $update = DocMxOrderUpdate::fromPayload(is_array($payload) ? $payload : []);
 
-            Log::error('DocMX rejected order submission.', [
+            // An HTTP error alone cannot establish that the provider declined the order.
+            if (in_array($statusCode, [400, 422], true) && $update->status === 'rejected'
+                && ($update->localOrderId === $this->id || $update->docMxOrderId !== null)) {
+                $update->applyTo($this);
+            }
+
+            Log::warning('DocMX order submission returned an HTTP error.', [
                 'order_id' => $this->id,
                 'http_status' => $statusCode,
             ]);
@@ -147,6 +148,8 @@ class Order extends Model
     }
 
     public bool $prepaid = false;
+
+    public ?array $expectedPurchaseQuote = null;
 
     public function pricingTier(): BelongsTo
     {

@@ -94,6 +94,54 @@ class RechargePromotionTest extends TestCase
         ]));
     }
 
+    public function test_referenced_tier_cannot_be_deleted_and_scoped_promotion_stays_scoped(): void
+    {
+        $tier = PricingTier::create(['name' => 'Special']);
+        $promotion = $this->promotion(['pricing_tier_id' => $tier->id]);
+
+        try {
+            $tier->delete();
+            $this->fail('Referenced tier was deleted.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('pricing_tier', $exception->errors());
+        }
+
+        $this->assertSame($tier->id, $promotion->fresh()->pricing_tier_id);
+        $this->assertNotNull($tier->fresh());
+
+        foreach (['orders', 'service_tier_prices', 'users'] as $table) {
+            $referenced = PricingTier::create(['name' => $table]);
+            $attributes = ['pricing_tier_id' => $referenced->id];
+            if ($table === 'users') {
+                $attributes['name'] = 'Client';
+            } elseif ($table === 'service_tier_prices') {
+                $attributes['price'] = 10;
+            }
+            DB::table($table)->insert($attributes);
+
+            try {
+                $referenced->delete();
+                $this->fail("Tier referenced by {$table} was deleted.");
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                $this->assertArrayHasKey('pricing_tier', $exception->errors());
+            }
+            $this->assertNotNull($referenced->fresh());
+        }
+    }
+
+    public function test_stale_deposit_delete_cannot_remove_approved_request(): void
+    {
+        $user = User::create(['name' => 'Client']);
+        $deposit = $this->deposit($user, 'approved');
+        $service = app(RechargePromotionService::class);
+        $service->approve($deposit);
+
+        $this->assertFalse($service->deleteUnapproved($deposit));
+        $this->assertSame('approved', $deposit->fresh()->status);
+        $this->assertEquals(500, $user->fresh()->balance);
+        $this->assertTrue($service->deleteUnapproved($this->deposit($user, 'pending')));
+    }
+
     public function test_eligibility_uses_tier_amount_local_date_window_and_usage_limit(): void
     {
         $default = PricingTier::create(['name' => 'Public', 'is_default' => true]);

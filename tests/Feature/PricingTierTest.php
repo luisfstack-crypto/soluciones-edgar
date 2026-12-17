@@ -86,6 +86,25 @@ class PricingTierTest extends TestCase
         $this->assertEquals(10, $tier->fresh()->base_discount_pct);
     }
 
+    public function test_service_creation_requires_explicit_below_cost_confirmation(): void
+    {
+        $page = new class extends \App\Filament\Resources\ServiceResource\Pages\CreateService {
+            public function validateCreation(array $data): array
+            {
+                return $this->mutateFormDataBeforeCreate($data);
+            }
+        };
+
+        $data = ['name' => 'Service', 'price' => 5, 'cost' => 6];
+        try {
+            $page->validateCreation($data);
+            $this->fail('Below-cost creation was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('data.confirm_losses', $exception->errors());
+        }
+        $this->assertSame($data, $page->validateCreation($data + ['confirm_losses' => true]));
+    }
+
     public function test_matrix_requires_confirmation_before_persisting_loss(): void
     {
         $tier = PricingTier::where('seed_key', 'wholesale')->firstOrFail();

@@ -45,7 +45,6 @@ class PricingTierResource extends Resource
             Tables\Actions\Action::make('prices')->label('Matriz de precios')->icon('heroicon-o-table-cells')
                 ->visible(fn (PricingTier $record) => ! $record->is_default)
                 ->url(fn (PricingTier $record) => static::getUrl('prices', ['record' => $record])),
-            Tables\Actions\DeleteAction::make()->visible(fn (PricingTier $record) => ! $record->is_default),
         ]);
     }
 

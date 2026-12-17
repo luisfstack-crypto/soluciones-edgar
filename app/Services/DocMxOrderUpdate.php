@@ -86,6 +86,12 @@ final readonly class DocMxOrderUpdate
         };
     }
 
+    public function canRecoverDocument(Order $order): bool
+    {
+        return $this->status === 'completed' && $this->documentUrl !== null
+            && $order->status === 'completed' && blank($order->result_file_path);
+    }
+
     public function applyTo(Order $order): bool
     {
         return $order->getConnection()->transaction(function () use ($order): bool {
@@ -102,7 +108,7 @@ final readonly class DocMxOrderUpdate
             $advances = $this->advances($current->status);
 
             if ($this->status === 'completed' && $this->documentUrl !== null
-                && ($advances || $current->status === 'completed') && ! $current->result_file_path) {
+                && ($advances || $this->canRecoverDocument($current)) && blank($current->result_file_path)) {
                 $content = Http::withHeaders(['ngrok-skip-browser-warning' => 'true'])
                     ->timeout(15)
                     ->get($this->documentUrl)
@@ -125,11 +131,13 @@ final readonly class DocMxOrderUpdate
                 $current->status = $this->status;
             }
 
+            $documentRecovered = $current->isDirty('result_file_path');
+
             if ($current->isDirty()) {
                 $current->save();
             }
 
-            return $advances;
+            return $advances || $documentRecovered;
         });
     }
 }

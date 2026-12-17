@@ -228,8 +228,7 @@ class DepositRequestResource extends Resource
                         ->action(function (Collection $records) {
                             $deletedCount = 0;
                             foreach ($records as $record) {
-                                if ($record->status !== 'approved') {
-                                    $record->delete();
+                                if (app(RechargePromotionService::class)->deleteUnapproved($record)) {
                                     $deletedCount++;
                                 }
                             }

@@ -126,10 +126,19 @@ class OrderFormValidationTest extends TestCase
         $this->actingAs($user);
         $page = app(BuyService::class);
         $page->service = $service;
+        $page->purchaseQuote = ['service_id' => $service->id] + app(\App\Services\PricingService::class)->quote($service, $user);
         $page->form->fill(['input_data' => ['curp' => 'ABCD010101HYNAAA01']]);
+        $service->update(['price' => 12]);
+        $page->submit();
+        $this->assertSame(0, Order::count());
+        $this->assertEquals(100, $user->fresh()->balance);
+        $service->update(['price' => 10]);
+        $page->submit();
+        $this->assertSame(0, Order::count());
         $page->submit();
         $duplicatePage = app(BuyService::class);
         $duplicatePage->service = $service;
+        $duplicatePage->purchaseQuote = $page->purchaseQuote;
         $duplicatePage->form->fill(['input_data' => ['curp' => 'ABCD010101HYNAAA01']]);
         $duplicatePage->submit();
 
@@ -676,6 +685,26 @@ class OrderFormValidationTest extends TestCase
             ['curp' => 'ABCD010101HYNAAA01'],
             ['curp' => 'ABCD010101HYNAAA02'],
         ]]);
+        $page->purchaseQuote = ['service_id' => $service->id] + app(\App\Services\PricingService::class)->quote($service, $user);
+        $page->quotedQuantity = 2;
+
+        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['price' => 17]);
+        try {
+            $page->submit();
+            $this->fail('A changed price was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('data.requests', $exception->errors());
+        }
+        $this->assertEquals(32, $user->fresh()->balance);
+        $this->assertSame(0, DB::table('transactions')->count());
+
+        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['price' => 16]);
+        try {
+            $page->submit();
+            $this->fail('A second changed price was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('data.requests', $exception->errors());
+        }
         $page->submit();
 
         $this->assertEquals(0, $user->fresh()->balance);

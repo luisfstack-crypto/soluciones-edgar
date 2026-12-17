@@ -222,7 +222,7 @@ class DocMxOrderStatusTest extends TestCase
     {
         $orderId = DB::table('orders')->insertGetId(['status' => 'pending', 'docmx_order_id' => 'provider-42']);
         $legacyId = DB::table('orders')->insertGetId(['status' => 'pending']);
-        $completedId = DB::table('orders')->insertGetId(['status' => 'completed', 'docmx_order_id' => 'other']);
+        $completedId = DB::table('orders')->insertGetId(['status' => 'completed', 'docmx_order_id' => 'other', 'result_file_path' => 'existing.pdf']);
         Http::fake(['*/api/b2b/orders/provider-42' => Http::response([
             'data' => ['id' => 'provider-42', 'status' => 'started'],
         ])]);
@@ -234,6 +234,45 @@ class DocMxOrderStatusTest extends TestCase
         $this->assertDatabaseHas('orders', ['id' => $legacyId, 'status' => 'pending']);
         $this->assertDatabaseHas('orders', ['id' => $completedId, 'status' => 'completed']);
         Http::assertSentCount(2);
+    }
+
+    public function test_transient_submission_errors_do_not_reject_orders(): void
+    {
+        foreach ([408, 429, 500, 502, 503] as $code) {
+            Http::fake(['*/api/b2b/orders' => Http::response(['status' => 'failed'], $code)]);
+            $order = new Order(['status' => 'pending', 'input_data' => []]);
+            $order->setRelation('service', new Service(['code' => 'test-service', 'form_schema' => []]));
+            $order->save();
+            self::assertSame('pending', $order->fresh()->status);
+        }
+
+        Http::fake(['*/api/b2b/orders' => Http::failedConnection()]);
+        $order = new Order(['status' => 'pending', 'input_data' => []]);
+        $order->setRelation('service', new Service(['code' => 'test-service', 'form_schema' => []]));
+        $order->save();
+        self::assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_sync_recovers_missing_document_for_completed_order(): void
+    {
+        $storage = Storage::fake('s3');
+        $url = 'https://example.test/result.pdf';
+        $id = DB::table('orders')->insertGetId(['status' => 'completed', 'docmx_order_id' => 'provider-42']);
+        Http::fake([
+            '*/api/b2b/orders/provider-42' => Http::response([
+                'data' => ['id' => 'provider-42', 'status' => 'completed', 'document_url' => $url],
+            ]),
+            $url => Http::response('%PDF-1.7'),
+        ]);
+
+        $this->artisan('docmx:sync-orders')->assertSuccessful();
+        self::assertNull(Order::findOrFail($id)->result_file_path);
+        $this->artisan('docmx:sync-orders', ['--apply' => true])->assertSuccessful();
+        $order = Order::findOrFail($id);
+        self::assertSame('completed', $order->status);
+        $storage->assertExists($order->result_file_path);
+        $this->artisan('docmx:sync-orders', ['--apply' => true])->assertSuccessful();
+        Http::assertSentCount(3);
     }
 
     private function sendWebhook(array $payload): TestResponse

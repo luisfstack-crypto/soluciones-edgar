@@ -35,43 +35,7 @@ class EditService extends EditRecord
                         : '<span class="'.($margin < 0 ? 'text-danger-600' : '').'">$'.number_format($margin, 2).'</span>');
                 });
         }
-        $fields[] = \Filament\Forms\Components\Placeholder::make('loss_summary')
-            ->label('Precios por debajo del costo')
-            ->content(function (\Filament\Forms\Get $get) {
-                $losses = self::losses($get('name') ?? 'Servicio', (float) $get('price'), (float) $get('cost'), $get('tier_prices') ?? []);
-                return new \Illuminate\Support\HtmlString('<ul class="list-disc pl-5 text-danger-600">'.implode('', array_map(
-                    fn (string $loss) => '<li>'.e($loss).'</li>', $losses
-                )).'</ul>');
-            })
-            ->visible(fn (\Filament\Forms\Get $get) => self::losses($get('name') ?? 'Servicio', (float) $get('price'), (float) $get('cost'), $get('tier_prices') ?? []) !== []);
-        $fields[] = \Filament\Forms\Components\Checkbox::make('confirm_losses')
-            ->label('Confirmo que deseo guardar todos los precios con pérdida indicados.')
-            ->visible(fn (\Filament\Forms\Get $get) => self::losses($get('name') ?? 'Servicio', (float) $get('price'), (float) $get('cost'), $get('tier_prices') ?? []) !== [])
-            ->default(false);
         return $fields;
-    }
-
-    private static function losses(string $name, float $public, float $cost, array $prices): array
-    {
-        if ($cost === 0.0) {
-            return [];
-        }
-        $pricing = app(\App\Services\PricingService::class);
-        $losses = [];
-        if ($public < $cost) {
-            $losses[] = $pricing->lossDescription($name.' (Público)', $public, $cost);
-        }
-        foreach (\App\Models\PricingTier::where('is_default', false)->get() as $tier) {
-            $price = $prices[$tier->id] ?? $public;
-            if ($price === '') {
-                $price = $public;
-            }
-            if ((float) $price < $cost) {
-                $losses[] = $pricing->lossDescription($name.' ('.$tier->name.')', (float) $price, $cost);
-            }
-        }
-
-        return $losses;
     }
 
     protected function mutateFormDataBeforeFill(array $data): array
@@ -87,7 +51,7 @@ class EditService extends EditRecord
             $service = Service::query()->lockForUpdate()->findOrFail($record->id);
             $prices = $data['tier_prices'] ?? [];
             app(\App\Services\PricingService::class)->requireConfirmation(
-                self::losses($data['name'], (float) $data['price'], (float) $data['cost'], $prices),
+                ServiceResource::losses($data['name'], (float) $data['price'], (float) $data['cost'], $prices),
                 (bool) ($data['confirm_losses'] ?? false), 'data.confirm_losses'
             );
             unset($data['tier_prices'], $data['confirm_losses']);

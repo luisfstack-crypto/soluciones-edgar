@@ -48,10 +48,21 @@ class OrderObserver
         if ($service) {
             if (! $order->prepaid) {
                 $quote = app(\App\Services\PricingService::class)->quote($service, $order->user);
+                $quote['price'] = $isAdmin ? 0.0 : $quote['price'];
+
+                if ($order->expectedPurchaseQuote !== null
+                    && ($order->expectedPurchaseQuote['service_id'] !== $service->id
+                        || $order->expectedPurchaseQuote['pricing_tier_id'] !== $quote['pricing_tier_id']
+                        || (float) $order->expectedPurchaseQuote['price'] !== $quote['price'])) {
+                    throw ValidationException::withMessages([
+                        'data' => 'El precio cambió. Revisa el precio actualizado y confirma nuevamente.',
+                    ]);
+                }
+
                 if ($quote['pricing_tier_id'] !== null) {
                     $order->pricing_tier_id = $quote['pricing_tier_id'];
                 }
-                $order->price_at_purchase = $isAdmin ? 0 : $quote['price'];
+                $order->price_at_purchase = $quote['price'];
                 $order->service_price_snapshot = $service->price;
                 $order->service_cost_snapshot = $service->cost ?? 0;
             }

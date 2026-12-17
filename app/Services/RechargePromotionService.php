@@ -62,6 +62,20 @@ class RechargePromotionService
         );
     }
 
+    public function deleteUnapproved(DepositRequest $request): bool
+    {
+        return DB::transaction(function () use ($request): bool {
+            $deposit = DepositRequest::query()->lockForUpdate()->find($request->id);
+
+            if (! $deposit || ! in_array($deposit->status, ['pending', 'rejected'], true)
+                || $deposit->transactions()->where('type', 'deposit')->exists()) {
+                return false;
+            }
+
+            return (bool) $deposit->delete();
+        });
+    }
+
     public function approve(DepositRequest $request, ?array $expectedQuote = null): ?array
     {
         return DB::transaction(function () use ($request, $expectedQuote) {

@@ -41,6 +41,12 @@ class BuyBatchService extends Page implements HasForms
 
     public ?array $data = [];
 
+    #[\Livewire\Attributes\Locked]
+    public array $purchaseQuote = [];
+
+    #[\Livewire\Attributes\Locked]
+    public int $quotedQuantity = 0;
+
     public function mount()
     {
         $serviceCode = (string) request()->query('service', 'csf-curp-clon');
@@ -58,6 +64,7 @@ class BuyBatchService extends Page implements HasForms
                 ->send();
         }
 
+        $this->purchaseQuote = $this->quoteFor($this->service, auth()->user());
         $this->form->fill([
             'requests' => [[]],
         ]);
@@ -120,6 +127,18 @@ class BuyBatchService extends Page implements HasForms
             ->statePath('data');
     }
 
+    private function quoteFor(Service $service, User $user): array
+    {
+        return ['service_id' => $service->id] + app(\App\Services\PricingService::class)->quote($service, $user);
+    }
+
+    public function render(): \Illuminate\Contracts\View\View
+    {
+        $this->quotedQuantity = count($this->data['requests'] ?? []);
+
+        return parent::render();
+    }
+
     public function submit()
     {
         $this->service->refresh();
@@ -175,7 +194,14 @@ class BuyBatchService extends Page implements HasForms
                 ->lockForUpdate()
                 ->findOrFail($authenticatedUser->id);
 
-            $quote = app(\App\Services\PricingService::class)->quote($service, $user);
+            $quote = $this->quoteFor($service, $user);
+            if ($this->purchaseQuote != $quote || $this->quotedQuantity !== count($rows)) {
+                $this->purchaseQuote = $quote;
+                $this->quotedQuantity = count($rows);
+                throw ValidationException::withMessages([
+                    'data.requests' => 'El importe cambió. Revisa el costo actualizado y confirma nuevamente.',
+                ]);
+            }
             $totalCost = round($quote['price'] * count($rows), 2);
             $snapshot = [
                 'price_at_purchase' => $quote['price'],
