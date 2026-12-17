@@ -3,15 +3,27 @@
 namespace App\Services;
 
 use App\Models\PricingTier;
+use App\Models\RechargePromotion;
 use App\Models\Service;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PricingService
 {
     public function quote(Service $service, ?User $user): array
+    {
+        $tier = $this->effectiveTier($user);
+
+        $price = (float) $service->price;
+        if ($tier && ! $tier->is_default) {
+            $price = (float) ($service->tierPrices()->where('pricing_tier_id', $tier->id)->value('price') ?? $price);
+        }
+
+        return ['price' => $price, 'pricing_tier_id' => $tier?->id, 'special' => $price !== (float) $service->price];
+    }
+
+    public function effectiveTier(?User $user): ?PricingTier
     {
         $tier = ($user?->getAttributes()['pricing_tier_id'] ?? null) ? $user->pricingTier : null;
         if (! $tier?->is_active || $tier->is_default) {
@@ -20,12 +32,7 @@ class PricingService
                 : null;
         }
 
-        $price = (float) $service->price;
-        if ($tier && ! $tier->is_default) {
-            $price = (float) ($service->tierPrices()->where('pricing_tier_id', $tier->id)->value('price') ?? $price);
-        }
-
-        return ['price' => $price, 'pricing_tier_id' => $tier?->id, 'special' => $price !== (float) $service->price];
+        return $tier;
     }
 
     public function prefill(float $publicPrice, float $discount): float
@@ -59,14 +66,19 @@ class PricingService
 
     public function effectivePrice(float $price, ?float $maxBonusPct = null): ?float
     {
-        if ($maxBonusPct === null) {
-            if (! Schema::hasTable('recharge_promotions') || ! Schema::hasColumns('recharge_promotions', ['bonus_pct', 'is_active'])) {
-                return null;
-            }
-
-            $maxBonusPct = DB::table('recharge_promotions')->where('is_active', true)->max('bonus_pct');
-        }
+        $maxBonusPct ??= $this->highestActiveRechargeBonusPercentage();
 
         return $maxBonusPct === null ? null : round($price / (1 + $maxBonusPct / 100), 2);
+    }
+
+    public function highestActiveRechargeBonusPercentage(): ?float
+    {
+        if (! Schema::hasTable('recharge_promotions')) {
+            return null;
+        }
+
+        $bonus = RechargePromotion::currentlyActive()->where('bonus_type', 'percentage')->max('bonus_value');
+
+        return $bonus === null ? null : (float) $bonus;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\DepositRequestResource\Pages;
 use App\Models\DepositRequest;
+use App\Services\RechargePromotionService;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -150,30 +151,36 @@ class DepositRequestResource extends Resource
                     ->color('success')
                     ->requiresConfirmation()
                     ->modalHeading('¿Aprobar Depósito?')
-                    ->modalDescription('Esta acción agregará el saldo inmediatamente a la cuenta del usuario. No se puede deshacer.')
+                    ->form([
+                        Forms\Components\Hidden::make('quote'),
+                        Forms\Components\Placeholder::make('breakdown')
+                            ->hiddenLabel()
+                            ->content(fn (Forms\Get $get) => app(RechargePromotionService::class)->breakdown(json_decode($get('quote') ?? '', true) ?? [
+                                'amount' => 0, 'bonus' => 0, 'total' => 0, 'promotion_name' => null,
+                            ])),
+                    ])
+                    ->fillForm(fn (DepositRequest $record) => [
+                        'quote' => json_encode(app(RechargePromotionService::class)->quote($record->user, (float) $record->amount)),
+                    ])
+                    ->modalDescription('Confirma el importe que se acreditará a la cuenta del usuario.')
                     ->visible(fn (DepositRequest $record) => $record->status === 'pending' && auth()->user()->is_admin)
-                    ->action(function (DepositRequest $record) {
-                        DB::transaction(function () use ($record) {
-                            // Lock record to prevent race conditions
-                            $freshRecord = DepositRequest::where('id', $record->id)->lockForUpdate()->first();
+                    ->action(function (DepositRequest $record, array $data) {
+                        try {
+                            $quote = app(RechargePromotionService::class)->approve($record, json_decode($data['quote'] ?? '', true) ?? []);
+                        } catch (\DomainException $exception) {
+                            Notification::make()->title($exception->getMessage())->warning()->send();
 
-                            if ($freshRecord->status !== 'pending') {
-                                Notification::make()
-                                    ->title('Error')
-                                    ->body('Esta solicitud ya fue procesada anteriormente.')
-                                    ->warning()
-                                    ->send();
-                                return;
-                            }
+                            return;
+                        }
 
-                            // Update status - The DepositRequestObserver will handle balance addition and user notification
-                            $freshRecord->update(['status' => 'approved']);
-                            
-                            Notification::make()
-                                ->title('Depósito Aprobado')
-                                ->success()
-                                ->send();
-                        });
+                        if ($quote === null) {
+                            Notification::make()->title('Esta solicitud ya fue procesada anteriormente.')->warning()->send();
+
+                            return;
+                        }
+
+                        Notification::make()->title('Depósito Aprobado')
+                            ->body(app(RechargePromotionService::class)->breakdown($quote))->success()->send();
                     }),
 
                 Tables\Actions\Action::make('reject')
@@ -187,10 +194,23 @@ class DepositRequestResource extends Resource
                     ])
                     ->visible(fn (DepositRequest $record) => $record->status === 'pending' && auth()->user()->is_admin)
                     ->action(function (DepositRequest $record, array $data) {
-                        $record->update([
-                            'status' => 'rejected',
-                            'admin_notes' => $data['reason']
-                        ]);
+                        $rejected = DB::transaction(function () use ($record, $data) {
+                            $deposit = DepositRequest::query()->lockForUpdate()->findOrFail($record->id);
+                            if ($deposit->status !== 'pending') {
+                                return false;
+                            }
+
+                            return $deposit->update([
+                                'status' => 'rejected',
+                                'admin_notes' => $data['reason'],
+                            ]);
+                        });
+
+                        if (! $rejected) {
+                            Notification::make()->title('Esta solicitud ya fue procesada anteriormente.')->warning()->send();
+
+                            return;
+                        }
                         
                         Notification::make()
                             ->title('Depósito Rechazado')

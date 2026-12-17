@@ -55,12 +55,14 @@ class TransactionResource extends Resource
                         'deposit' => 'Depósito',
                         'purchase' => 'Pago',
                         'refund' => 'Reembolso',
+                        'bono_promocion' => 'Bono promoción',
                         default => $state,
                     })
                     ->color(fn (string $state): string => match ($state) {
                         'deposit' => 'success',
                         'purchase' => 'danger',
                         'refund' => 'warning',
+                        'bono_promocion' => 'success',
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('description')

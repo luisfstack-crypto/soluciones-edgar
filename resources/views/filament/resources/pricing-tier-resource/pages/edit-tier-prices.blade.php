@@ -9,12 +9,14 @@
                 <tbody>
                     @php
                         $losses = [];
+                        $maxBonus = $pricing->highestActiveRechargeBonusPercentage();
                     @endphp
                     @foreach ($services as $service)
                         @php
                             $value = $prices[$service->id] ?? null;
                             $price = is_numeric($value) ? (float) $value : (float) $service->price;
                             $margin = $pricing->margin($price, $service->docmxCost());
+                            $effectivePrice = $maxBonus === null ? null : $pricing->effectivePrice($price, $maxBonus);
                             if ($margin !== null && $margin < 0) {
                                 $losses[] = $pricing->lossDescription($service->name, $price, $service->docmxCost());
                             }
@@ -34,6 +36,13 @@
                                     <x-filament::badge color="warning">Costo sin definir</x-filament::badge>
                                 @else
                                     ${{ number_format($margin, 2) }}
+                                    @if ($effectivePrice !== null && $effectivePrice < $service->docmxCost())
+                                        <div>
+                                            <x-filament::badge color="warning">
+                                                Con bono de {{ number_format($maxBonus, 2) }}%: ${{ number_format($effectivePrice, 2) }} (precio efectivo inferior al costo)
+                                            </x-filament::badge>
+                                        </div>
+                                    @endif
                                 @endif
                             </td>
                         </tr>

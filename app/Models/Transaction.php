@@ -10,6 +10,7 @@ class Transaction extends Model
         'user_id',
         'type',
         'amount',
+        'recharge_promotion_id',
         'reference_type',
         'reference_id',
         'description',
@@ -18,6 +19,11 @@ class Transaction extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function rechargePromotion()
+    {
+        return $this->belongsTo(RechargePromotion::class);
     }
 
     public function reference()

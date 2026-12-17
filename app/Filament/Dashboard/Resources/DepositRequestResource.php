@@ -5,6 +5,7 @@ namespace App\Filament\Dashboard\Resources;
 use App\Filament\Dashboard\Resources\DepositRequestResource\Pages;
 use App\Filament\Dashboard\Resources\DepositRequestResource\RelationManagers;
 use App\Models\DepositRequest;
+use App\Services\RechargePromotionService;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -50,6 +51,15 @@ class DepositRequestResource extends Resource
                             ')),
                     ]),
 
+                Forms\Components\Section::make('Promociones de recarga')
+                    ->schema([
+                        Forms\Components\Placeholder::make('recharge_promotions')
+                            ->hiddenLabel()
+                            ->content(fn () => view('filament.components.recharge-promotions', [
+                                'promotions' => app(RechargePromotionService::class)->eligiblePromotions(auth()->user()),
+                            ])),
+                    ]),
+
                 Forms\Components\Section::make('Registrar Comprobante')
                     ->schema([
                         Forms\Components\Hidden::make('user_id')
@@ -88,6 +98,9 @@ class DepositRequestResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->description(fn () => new \Illuminate\Support\HtmlString(view('filament.components.recharge-promotions', [
+                'promotions' => app(RechargePromotionService::class)->eligiblePromotions(auth()->user()),
+            ])->render()))
             ->columns([
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Fecha')

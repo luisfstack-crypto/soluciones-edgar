@@ -31,22 +31,11 @@ class DepositRequestObserver
     public function updated(DepositRequest $depositRequest): void
     {
         if ($depositRequest->wasChanged('status') && $depositRequest->status === 'approved') {
-            
-            if (method_exists($depositRequest->user, 'addBalance')) {
-                $depositRequest->user->addBalance(
-                    $depositRequest->amount, 
-                    'deposit', 
-                    "Recarga Aprobada (Ref: {$depositRequest->tracking_key})", 
-                    $depositRequest
-                );
-            } else {
-                $depositRequest->user->balance += $depositRequest->amount;
-                $depositRequest->user->save();
-            }
+            $credited = $depositRequest->transactions()->whereIn('type', ['deposit', 'bono_promocion'])->sum('amount');
 
             Notification::make()
                 ->title('¡Depósito Aprobado!')
-                ->body("Se han abonado \${$depositRequest->amount} a tu cuenta correctamente.")
+                ->body("Se han abonado \${$credited} a tu cuenta correctamente.")
                 ->success()
                 ->actions([
                     Action::make('view')

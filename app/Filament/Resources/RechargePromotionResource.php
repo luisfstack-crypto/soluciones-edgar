@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\RechargePromotionResource\Pages;
+use App\Models\RechargePromotion;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+
+class RechargePromotionResource extends Resource
+{
+    protected static ?string $model = RechargePromotion::class;
+    protected static ?string $navigationGroup = 'Precios y Promociones';
+    protected static ?string $navigationIcon = 'heroicon-o-gift';
+    protected static ?string $navigationLabel = 'Promociones de recarga';
+    protected static ?string $modelLabel = 'Promoción de recarga';
+    protected static ?string $pluralModelLabel = 'Promociones de recarga';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Forms\Components\TextInput::make('name')->label('Nombre')->required()->maxLength(255),
+            Forms\Components\Select::make('bonus_type')->label('Tipo de bono')
+                ->options(['percentage' => 'Porcentaje', 'fixed' => 'Monto fijo'])->required(),
+            Forms\Components\TextInput::make('bonus_value')->label('Valor del bono')
+                ->numeric()->minValue(0.01)->maxValue(99999999.99)->step(0.01)->required(),
+            Forms\Components\TextInput::make('min_amount')->label('Recarga mínima')->prefix('$')
+                ->numeric()->minValue(0)->maxValue(99999999.99)->step(0.01)->required(),
+            Forms\Components\Select::make('pricing_tier_id')->label('Nivel de tarifa')
+                ->relationship('pricingTier', 'name')->placeholder('Todos los niveles')->searchable()->preload(),
+            Forms\Components\DateTimePicker::make('starts_at')->label('Inicio (Ciudad de México)')
+                ->timezone('America/Mexico_City')->required(),
+            Forms\Components\DateTimePicker::make('ends_at')->label('Fin (Ciudad de México)')
+                ->timezone('America/Mexico_City')->afterOrEqual('starts_at')->required(),
+            Forms\Components\TextInput::make('max_uses_per_user')->label('Usos máximos por usuario')
+                ->integer()->minValue(1)->maxValue(2147483647)->placeholder('Sin límite'),
+            Forms\Components\Toggle::make('is_active')->label('Activa')->default(true),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->defaultSort('starts_at', 'desc')->columns([
+            Tables\Columns\TextColumn::make('name')->label('Nombre')->searchable(),
+            Tables\Columns\TextColumn::make('bonus_value')->label('Bono')
+                ->formatStateUsing(fn (RechargePromotion $record) => $record->bonusLabel()),
+            Tables\Columns\TextColumn::make('min_amount')->label('Recarga mínima')->money('MXN'),
+            Tables\Columns\TextColumn::make('pricingTier.name')->label('Nivel de tarifa')->placeholder('Todos los niveles'),
+            Tables\Columns\TextColumn::make('starts_at')->label('Inicio (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
+            Tables\Columns\TextColumn::make('ends_at')->label('Fin (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
+            Tables\Columns\TextColumn::make('max_uses_per_user')->label('Usos por usuario')->placeholder('Sin límite'),
+            Tables\Columns\ToggleColumn::make('is_active')->label('Activa'),
+        ])->actions([
+            Tables\Actions\EditAction::make(),
+            Tables\Actions\DeleteAction::make(),
+        ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => Pages\ManageRechargePromotions::route('/')];
+    }
+}

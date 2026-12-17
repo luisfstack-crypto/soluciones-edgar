@@ -62,12 +62,14 @@ class TransactionResource extends Resource
                         'deposit' => 'success',
                         'purchase' => 'danger',
                         'refund' => 'warning',
+                        'bono_promocion' => 'success',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'deposit' => 'Depósito',
                         'purchase' => 'Compra',
                         'refund' => 'Reembolso',
+                        'bono_promocion' => 'Bono promoción',
                         default => $state,
                     }),
                 Tables\Columns\TextColumn::make('description')
@@ -88,6 +90,7 @@ class TransactionResource extends Resource
                         'deposit' => 'Depósito',
                         'purchase' => 'Compra',
                         'refund' => 'Reembolso',
+                        'bono_promocion' => 'Bono promoción',
                     ]),
             ])
             ->actions([
