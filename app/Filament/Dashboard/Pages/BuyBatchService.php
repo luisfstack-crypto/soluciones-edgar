@@ -159,10 +159,9 @@ class BuyBatchService extends Page implements HasForms
                 ->all();
         }
 
-        $totalCost = round((float) $this->service->price * count($rows), 2);
         $authenticatedUser = auth()->user();
 
-        DB::transaction(function () use ($authenticatedUser, $rows, $totalCost): void {
+        DB::transaction(function () use ($authenticatedUser, $rows): void {
             $service = Service::query()->lockForUpdate()->findOrFail($this->service->id);
 
             if (! $service->isAvailable()) {
@@ -175,17 +174,25 @@ class BuyBatchService extends Page implements HasForms
                 ->lockForUpdate()
                 ->findOrFail($authenticatedUser->id);
 
+            $quote = app(\App\Services\PricingService::class)->quote($service, $user);
+            $totalCost = round($quote['price'] * count($rows), 2);
+            $snapshot = [
+                'price_at_purchase' => $quote['price'],
+                'pricing_tier_id' => $quote['pricing_tier_id'],
+                'service_price_snapshot' => $service->price,
+                'service_cost_snapshot' => $service->cost ?? 0,
+            ];
+
             if ($totalCost > (float) $user->balance) {
                 throw ValidationException::withMessages([
                     'data.requests' => 'Fondos insuficientes para enviar este lote.',
                 ]);
             }
 
-            $user->balance = (float) $user->balance - $totalCost;
-            $user->save();
+            $user->subtractBalance($totalCost, 'Pago de servicios por lote');
 
             $jobs = collect($rows)
-                ->map(fn (array $row): ProcessBatchOrderJob => new ProcessBatchOrderJob($user, $this->service, $row))
+                ->map(fn (array $row): ProcessBatchOrderJob => new ProcessBatchOrderJob($user, $service, $row, $snapshot))
                 ->all();
 
             Bus::batch($jobs)->allowFailures()->dispatch();

@@ -40,6 +40,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
      * @var list<string>
      */
     protected $fillable = [
+        'pricing_tier_id',
         'name',
         'email',
         'password',
@@ -78,6 +79,11 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     /**
      * Get the orders for the user.
      */
+    public function pricingTier()
+    {
+        return $this->belongsTo(PricingTier::class);
+    }
+
     public function orders()
     {
         return $this->hasMany(Order::class);

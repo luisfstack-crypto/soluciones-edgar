@@ -1,7 +1,8 @@
 <x-filament-panels::page>
     @php
         $totalItems = count($data['requests'] ?? []);
-        $servicePrice = (float) $service->price;
+        $quote = app(\App\Services\PricingService::class)->quote($service, auth()->user());
+        $servicePrice = $quote['price'];
         $totalCost = $totalItems * $servicePrice;
         $userBalance = (float) (auth()->user()->balance ?? 0);
         $projectedBalance = $userBalance - $totalCost;
@@ -38,6 +39,10 @@
                 <div>
                     <dt class="text-sm text-gray-500 dark:text-gray-400">Costo total</dt>
                     <dd class="mt-1 text-lg font-semibold text-gray-950 dark:text-white">${{ number_format($totalCost, 2) }} MXN</dd>
+                    <p class="text-sm">${{ number_format($servicePrice, 2) }} MXN por solicitud</p>
+                    @if ($quote['special'])
+                        <x-filament::badge color="gray">Precio especial</x-filament::badge>
+                    @endif
                 </div>
                 <div>
                     <dt class="text-sm text-gray-500 dark:text-gray-400">Saldo proyectado</dt>

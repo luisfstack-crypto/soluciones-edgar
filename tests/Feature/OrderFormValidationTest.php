@@ -464,6 +464,40 @@ class OrderFormValidationTest extends TestCase
         }
     }
 
+    public function test_batch_reserves_exact_tier_price_and_queues_immutable_snapshot(): void
+    {
+        (require database_path('migrations/2026_12_17_000001_create_pricing_tiers.php'))->up();
+        (new \Database\Seeders\PricingTierSeeder())->run();
+        \Illuminate\Support\Facades\Bus::fake();
+
+        $tier = \App\Models\PricingTier::where('seed_key', 'reseller')->firstOrFail();
+        $user = User::create([
+            'name' => 'Buyer', 'email' => 'buyer@example.test', 'balance' => 32,
+            'is_admin' => false, 'pricing_tier_id' => $tier->id,
+        ]);
+        $service = Service::create(['code' => 'localizar-nss', 'price' => 20, 'cost' => 8]);
+        $service->tierPrices()->create(['pricing_tier_id' => $tier->id, 'price' => 16]);
+        $this->actingAs($user);
+
+        $page = app(BuyBatchService::class);
+        $page->service = $service;
+        $page->form->fill(['requests' => [
+            ['curp' => 'ABCD010101HYNAAA01'],
+            ['curp' => 'ABCD010101HYNAAA02'],
+        ]]);
+        $page->submit();
+
+        $this->assertEquals(0, $user->fresh()->balance);
+        $this->assertDatabaseHas('transactions', ['type' => 'purchase', 'amount' => -32]);
+        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['price' => 18]);
+        \Illuminate\Support\Facades\Bus::assertBatched(function ($batch) use ($tier) {
+            return $batch->jobs->count() === 2 && $batch->jobs->every(
+                fn ($job) => $job->pricingSnapshot['price_at_purchase'] === 16.0
+                    && $job->pricingSnapshot['pricing_tier_id'] === $tier->id
+            );
+        });
+    }
+
     public function test_localizar_nss_individual_form_only_submits_curp(): void
     {
         $page = app(BuyService::class);

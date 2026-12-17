@@ -367,10 +367,11 @@ class BuyService extends Page implements HasForms
 
         $user = auth()->user();
         
-        if (! $user->is_admin && $user->balance < $this->service->price) {
+        $price = app(\App\Services\PricingService::class)->quote($this->service, $user)['price'];
+        if (! $user->is_admin && $user->balance < $price) {
              Notification::make()
                 ->title('Saldo Insuficiente')
-                ->body("No tienes saldo suficiente. Costo: \${$this->service->price}. Saldo disponible: \${$user->balance}")
+                ->body("No tienes saldo suficiente. Costo: \${$price}. Saldo disponible: \${$user->balance}")
                 ->danger()
                 ->send();
              return;
@@ -424,12 +425,12 @@ class BuyService extends Page implements HasForms
                     ]);
                 }
 
+                $user = \App\Models\User::query()->lockForUpdate()->findOrFail($user->id);
                 $order = Order::create([
                      'user_id' => $user->id,
                      'service_id' => $service->id,
                      'input_data' => $data['input_data'] ?? [],
                      'status' => 'pending',
-                     'price_at_purchase' => $service->price,
                 ]);
                 
                 $admins = \App\Models\User::where('is_admin', true)->get();

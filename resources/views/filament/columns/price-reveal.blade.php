@@ -18,4 +18,7 @@
         <x-heroicon-o-eye-slash class="w-4 h-4" />
         Costo: ${{ number_format((float) ($getState() ?? 0), 2) }} MXN
     </button>
+    @if ((float) $getState() !== (float) $getRecord()->price)
+        <x-filament::badge color="gray">Precio especial</x-filament::badge>
+    @endif
 </div>

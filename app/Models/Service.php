@@ -41,6 +41,16 @@ class Service extends Model
         'is_maintenance' => 'boolean',
     ];
 
+    public function docmxCost(): ?float
+    {
+        return $this->cost === null || (float) $this->cost === 0.0 ? null : (float) $this->cost;
+    }
+
+    public function tierPrices(): HasMany
+    {
+        return $this->hasMany(ServiceTierPrice::class);
+    }
+
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

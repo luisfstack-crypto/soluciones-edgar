@@ -23,10 +23,11 @@ class CreateOrder extends CreateRecord
              return $data; 
         }
 
-        if ($user->balance < $service->price && !auth()->user()->is_admin) {
+        $price = app(\App\Services\PricingService::class)->quote($service, $user)['price'];
+        if ($user->balance < $price && !auth()->user()->is_admin) {
             Notification::make()
                 ->title('Saldo Insuficiente')
-                ->body("El usuario tiene \${$user->balance} pero el servicio cuesta \${$service->price}.")
+                ->body("El usuario tiene \${$user->balance} pero el servicio cuesta \${$price}.")
                 ->danger()
                 ->send();
             

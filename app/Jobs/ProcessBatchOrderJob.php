@@ -34,6 +34,7 @@ class ProcessBatchOrderJob implements ShouldQueue
         public readonly User    $user,
         public readonly Service $service,
         public readonly array   $inputData,
+        public readonly ?array $pricingSnapshot = null,
     ) {}
 
     public function handle(): void
@@ -54,9 +55,20 @@ class ProcessBatchOrderJob implements ShouldQueue
             DB::transaction(function () {
                 $service = Service::query()->lockForUpdate()->findOrFail($this->service->id);
 
+                $snapshot = $this->pricingSnapshot ?? [
+                    'price_at_purchase' => $service->price,
+                    'service_price_snapshot' => $service->price,
+                    'service_cost_snapshot' => $service->cost ?? 0,
+                    'pricing_tier_id' => app(\App\Services\PricingService::class)->quote($service, null)['pricing_tier_id'],
+                ];
+
+                if ($snapshot['pricing_tier_id'] !== null && ! \App\Models\PricingTier::whereKey($snapshot['pricing_tier_id'])->exists()) {
+                    $snapshot['pricing_tier_id'] = null;
+                }
+
                 if (! $service->isAvailable()) {
                     $this->user->credit(
-                        $service->price,
+                        $snapshot['price_at_purchase'],
                         "Reembolso por servicio no disponible (Pedido por lote)",
                     );
 
@@ -102,22 +114,21 @@ class ProcessBatchOrderJob implements ShouldQueue
                         'user_id'     => $this->user->id,
                         'input_data'  => $this->inputData,
                     ]);
-                    // Don't fail the batch — just skip this item silently.
+                    $this->user->credit($snapshot['price_at_purchase'], 'Reembolso por pedido duplicado (Pedido por lote)');
                     return;
                 }
 
                 // Create the order.
                 // The Order::booted() created hook will automatically dispatch it to DocMX.
-                $order = Order::create([
+                $order = new Order([
                     'user_id'                  => $this->user->id,
                     'service_id'               => $service->id,
                     'input_data'               => $this->inputData,
                     'status'                   => 'pending',
-                    'price_at_purchase'        => $service->price,
-                    'service_cost_snapshot'    => $service->cost    ?? null,
-                    'service_price_snapshot'   => $service->price   ?? null,
                     'batch_id'                 => $this->batch()?->id,
-                ]);
+                ] + $snapshot);
+                $order->prepaid = true;
+                $order->save();
 
                 Log::info('ProcessBatchOrderJob: order created.', [
                     'order_id' => $order->id,

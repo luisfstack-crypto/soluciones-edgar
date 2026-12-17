@@ -72,15 +72,22 @@ class ServiceResource extends Resource
                             ->schema([
                                 Forms\Components\TextInput::make('price')
                                     ->label('Precio al Público')
+                                    ->live(onBlur: true)
+                                    ->afterStateUpdated(fn (Forms\Set $set) => $set('confirm_losses', false))
+                                    ->minValue(0)
                                     ->required()
                                     ->numeric()
                                     ->prefix('$'),
                                 Forms\Components\TextInput::make('suggested_price')
-                                    ->label('Suggested Public Price')
+                                    ->label('Precio sugerido de venta')
                                     ->numeric()
                                     ->prefix('$'),
                                 Forms\Components\TextInput::make('cost')
-                                    ->label('Costo Interno (Gasto)')
+                                    ->label('Costo DocMX')
+                                    ->helperText('Deja en cero si el costo aún no está definido.')
+                                    ->live(onBlur: true)
+                                    ->afterStateUpdated(fn (Forms\Set $set) => $set('confirm_losses', false))
+                                    ->minValue(0)
                                     ->required()
                                     ->numeric()
                                     ->prefix('$'),
@@ -95,6 +102,10 @@ class ServiceResource extends Resource
                                     ->maxLength(255),
                             ]),
                     ]),
+
+                Forms\Components\Section::make('Precios por nivel de tarifa')
+                    ->visible(fn (?Service $record): bool => $record !== null)
+                    ->schema(fn (): array => Pages\EditService::tierPriceFields()),
 
                 Forms\Components\Section::make('Horario de Disponibilidad')
                     ->schema([

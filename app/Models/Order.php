@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 class Order extends Model
 {
     protected $fillable = [
+        'pricing_tier_id',
         'user_id',
         'service_id',
         'input_data',
@@ -113,6 +114,13 @@ class Order extends Model
                 'exception_type' => $exception::class,
             ]);
         }
+    }
+
+    public bool $prepaid = false;
+
+    public function pricingTier(): BelongsTo
+    {
+        return $this->belongsTo(PricingTier::class);
     }
 
     public function user(): BelongsTo

@@ -72,6 +72,12 @@ class UserResource extends Resource
                 Forms\Components\Section::make('Sistema')
                 ->columns(2)
                 ->schema([
+                    Forms\Components\Select::make('pricing_tier_id')
+                        ->label('Nivel de tarifa')
+                        ->options(fn () => \App\Models\PricingTier::orderBy('sort_order')->pluck('name', 'id'))
+                        ->default(fn () => \App\Models\PricingTier::where('is_default', true)->value('id'))
+                        ->placeholder('Público (predeterminado)')
+                        ->exists('pricing_tiers', 'id'),
                     Forms\Components\TextInput::make('balance')
                         ->prefix('$')
                         ->required()

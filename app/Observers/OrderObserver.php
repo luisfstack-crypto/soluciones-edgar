@@ -28,14 +28,15 @@ class OrderObserver
             ]);
         }
 
-        if ($order->service) {
-            $order->service_price_snapshot = $order->service->price;
-            $order->service_cost_snapshot = $order->service->cost ?? 0;
-
-            if (auth()->check() && auth()->user()->is_admin) {
-                $order->price_at_purchase = 0;
-            } else {
-                $order->price_at_purchase = $order->service->price;
+        if ($service) {
+            if (! $order->prepaid) {
+                $quote = app(\App\Services\PricingService::class)->quote($service, $order->user);
+                if ($quote['pricing_tier_id'] !== null) {
+                    $order->pricing_tier_id = $quote['pricing_tier_id'];
+                }
+                $order->price_at_purchase = $isAdmin ? 0 : $quote['price'];
+                $order->service_price_snapshot = $service->price;
+                $order->service_cost_snapshot = $service->cost ?? 0;
             }
         }
     }
@@ -45,7 +46,7 @@ class OrderObserver
      */
     public function created(Order $order): void
     {
-        if ($order->price_at_purchase > 0) {
+        if (! $order->prepaid && $order->price_at_purchase > 0) {
             try {
                 $order->user->subtractBalance(
                     $order->price_at_purchase, 

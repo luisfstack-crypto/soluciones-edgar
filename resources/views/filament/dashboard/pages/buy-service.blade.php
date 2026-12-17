@@ -1,4 +1,5 @@
 <x-filament-panels::page>
+    @php($quote = app(\App\Services\PricingService::class)->quote($service, auth()->user()))
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="md:col-span-1 space-y-6">
              <!-- Service Card -->
@@ -8,12 +9,10 @@
                      <h2 class="text-xl font-bold mb-2 text-gray-900 dark:text-white">{{ $service->name }}</h2>
                      <div class="mb-4">
                          <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-lg font-bold text-green-700 ring-1 ring-inset ring-green-600/20">
-                             ${{ number_format($service->price, 2) }} MXN
+                             ${{ number_format($quote['price'], 2) }} MXN
                          </span>
-                         @if($service->suggested_price !== null)
-                             <span class="ml-2 inline-flex items-center rounded-md bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
-                                 Venta al público: ${{ number_format($service->suggested_price, 2) }} MXN
-                             </span>
+                         @if($quote['special'])
+                             <x-filament::badge color="gray">Precio especial</x-filament::badge>
                          @endif
                      </div>
                      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">{{ $service->description }}</p>
@@ -33,7 +32,7 @@
              <!-- Balance Card -->
              @php
                  $userBalance = (float) (auth()->user()->balance ?? 0);
-                 $servicePrice = (float) ($service->price ?? 0);
+                 $servicePrice = (float) ($quote['price'] ?? 0);
                  $projectedBalance = $userBalance - $servicePrice;
              @endphp
              <div class="p-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 ring-1 ring-gray-950/5 dark:ring-white/10">
