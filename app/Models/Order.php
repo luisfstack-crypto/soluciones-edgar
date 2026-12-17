@@ -22,12 +22,42 @@ class Order extends Model
         'service_cost_snapshot',
         'service_price_snapshot',
         'batch_id',
+        'idempotency_key',
     ];
 
     protected $casts = [
         'input_data' => 'array',
         'completed_at' => 'datetime',
     ];
+
+    public static function hasPendingDuplicate(int $userId, int $serviceId, array $inputData): bool
+    {
+        $query = static::where('user_id', $userId)
+            ->where('service_id', $serviceId)
+            ->whereIn('status', ['pending', 'processing']);
+
+        if ($query->getConnection()->getDriverName() === 'pgsql') {
+            return $query->whereJsonContains('input_data', $inputData)->exists();
+        }
+
+        return $query->get(['id', 'input_data'])
+            ->contains(fn (Order $order): bool => $order->input_data == $inputData);
+    }
+
+    public function save(array $options = [])
+    {
+        return $this->getConnection()->transaction(fn () => parent::save($options));
+    }
+
+    public function delete()
+    {
+        return $this->getConnection()->transaction(fn () => parent::delete());
+    }
+
+    public function isTerminal(): bool
+    {
+        return in_array($this->status, ['completed', 'rejected'], true);
+    }
 
     protected static function booted(): void
     {

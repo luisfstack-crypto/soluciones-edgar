@@ -131,6 +131,7 @@ class OrderResource extends Resource
                     ->schema([
                         Forms\Components\Select::make('status')
                             ->label('Estado')
+                            ->disabled(fn (?Order $record): bool => $record?->isTerminal() ?? false)
                             ->options([
                                 'pending' => 'Pendiente',
                                 'processing' => 'En Proceso',
@@ -397,7 +398,7 @@ class OrderResource extends Resource
                             ->success()
                             ->send();
                     })
-                    ->visible(fn (Order $record) => $record->status !== 'completed'),
+                    ->visible(fn (Order $record) => ! $record->isTerminal()),
                 ]),
             ])
             ->bulkActions([

@@ -111,6 +111,197 @@ class OrderFormValidationTest extends TestCase
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
+        (require database_path('migrations/2026_12_17_000003_add_order_settlement_safety.php'))->up();
+    }
+
+    public function test_safety_repeated_submission_charges_only_once(): void
+    {
+        $docMx = Mockery::mock('overload:App\Services\DocMxService');
+        $docMx->shouldReceive('normalizeFormData')->andReturnUsing(fn ($code, $data) => $data);
+        $docMx->shouldReceive('missingFields')->andReturn([]);
+        $docMx->shouldReceive('buildFormData')->andReturn([]);
+        $docMx->shouldReceive('createOrder')->once()->andThrow(new \RuntimeException('Unavailable'));
+        $user = User::create(['name' => 'Buyer', 'email' => 'buyer@example.test', 'balance' => 100, 'is_admin' => false]);
+        $service = Service::create(['code' => 'localizar-nss', 'price' => 10]);
+        $this->actingAs($user);
+        $page = app(BuyService::class);
+        $page->service = $service;
+        $page->form->fill(['input_data' => ['curp' => 'ABCD010101HYNAAA01']]);
+        $page->submit();
+        $duplicatePage = app(BuyService::class);
+        $duplicatePage->service = $service;
+        $duplicatePage->form->fill(['input_data' => ['curp' => 'ABCD010101HYNAAA01']]);
+        $duplicatePage->submit();
+
+        // Simulate a provider completing the original order before the browser retries.
+        DB::table('orders')->update(['status' => 'completed']);
+        $page->submit();
+
+        $this->assertEquals(1, Order::count());
+        $this->assertEquals(90, $user->fresh()->balance);
+        $this->assertEquals(1, DB::table('transactions')->where('type', 'purchase')->count());
+        $this->assertNotNull(Order::first()->idempotency_key);
+    }
+
+    public function test_safety_batch_retry_and_permanent_failure_settle_once(): void
+    {
+        $docMx = Mockery::mock('overload:App\Services\DocMxService');
+        $docMx->shouldReceive('normalizeFormData')->andReturnUsing(fn ($code, $data) => $data);
+        $docMx->shouldReceive('missingFields')->andReturn([]);
+        $docMx->shouldReceive('buildFormData')->andReturn([]);
+        $docMx->shouldReceive('createOrder')->once()->andThrow(new \RuntimeException('Unavailable'));
+        $user = User::create(['balance' => 70]);
+        $service = Service::create(['code' => 'localizar-nss', 'price' => 10]);
+        $snapshot = ['price_at_purchase' => 10];
+        $makeJob = function ($id) use ($user, $service, $snapshot) {
+            DB::table('batch_order_settlements')->insert([
+                'id' => $id, 'user_id' => $user->id, 'service_id' => $service->id, 'amount' => 10,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            return new \App\Jobs\ProcessBatchOrderJob($user, $service, ['curp' => 'SECRET'], $snapshot, $id);
+        };
+        $first = $makeJob((string) \Illuminate\Support\Str::uuid());
+        $second = $makeJob((string) \Illuminate\Support\Str::uuid());
+        $duplicate = $makeJob((string) \Illuminate\Support\Str::uuid());
+        $first->handle();
+        $first->handle();
+        $first->failed(new \RuntimeException('SECRET'));
+        $second->failed(new \RuntimeException('SECRET'));
+        $second->failed(new \RuntimeException('SECRET'));
+        $second->handle();
+        $duplicate->handle();
+        $duplicate->handle();
+
+        $this->assertEquals(1, Order::count());
+        $this->assertEquals(90, $user->fresh()->balance);
+        $this->assertEquals(2, DB::table('transactions')->where('type', 'refund')->count());
+        $this->assertDatabaseHas('batch_order_settlements', ['id' => $first->settlementId, 'status' => 'ordered']);
+        $this->assertDatabaseHas('batch_order_settlements', ['id' => $second->settlementId, 'status' => 'refunded']);
+        $this->assertDatabaseHas('batch_order_settlements', ['id' => $duplicate->settlementId, 'status' => 'refunded']);
+    }
+
+    public function test_safety_cancelled_batch_refunds_once(): void
+    {
+        $user = User::create(['balance' => 90]);
+        $service = Service::create(['price' => 10]);
+        $id = (string) \Illuminate\Support\Str::uuid();
+        DB::table('batch_order_settlements')->insert([
+            'id' => $id, 'user_id' => $user->id, 'service_id' => $service->id, 'amount' => 10,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $batch = Mockery::mock(\Illuminate\Bus\Batch::class);
+        $batch->shouldReceive('cancelled')->once()->andReturn(true);
+        $repository = Mockery::mock(\Illuminate\Bus\BatchRepository::class);
+        $repository->shouldReceive('find')->with('cancelled-batch')->once()->andReturn($batch);
+        $this->app->instance(\Illuminate\Bus\BatchRepository::class, $repository);
+
+        $job = new \App\Jobs\ProcessBatchOrderJob($user, $service, ['curp' => 'SECRET'], null, $id);
+        $job->withBatchId('cancelled-batch');
+        $job->handle();
+        $job->handle();
+
+        $this->assertEquals(100, $user->fresh()->balance);
+        $this->assertEquals(1, DB::table('transactions')->where('type', 'refund')->count());
+        $this->assertEquals(0, Order::count());
+    }
+
+    public function test_safety_rejection_and_stale_transition_refund_once(): void
+    {
+        $user = User::create(['balance' => 90]);
+        $service = Service::create(['price' => 10]);
+        $id = DB::table('orders')->insertGetId([
+            'user_id' => $user->id, 'service_id' => $service->id, 'status' => 'pending', 'price_at_purchase' => 10,
+        ]);
+        $order = Order::findOrFail($id);
+        $stale = Order::findOrFail($id);
+        $order->update(['status' => 'rejected']);
+        $stale->update(['status' => 'rejected']);
+
+        try {
+            $stale->update(['status' => 'processing']);
+            $this->fail('Terminal transition should fail.');
+        } catch (ValidationException) {
+            $this->assertEquals('rejected', $order->fresh()->status);
+        }
+
+        $order->delete();
+        $this->assertEquals(100, $user->fresh()->balance);
+        $this->assertEquals(1, DB::table('transactions')->where('type', 'refund')->count());
+    }
+
+    public function test_safety_refund_failure_rolls_back_rejection(): void
+    {
+        $user = User::create(['balance' => 90]);
+        $service = Service::create(['price' => 10]);
+        $id = DB::table('orders')->insertGetId([
+            'user_id' => $user->id, 'service_id' => $service->id, 'status' => 'pending', 'price_at_purchase' => 10,
+        ]);
+        \App\Models\Transaction::creating(function () {
+            throw new \RuntimeException('Ledger unavailable');
+        });
+
+        try {
+            Order::findOrFail($id)->update(['status' => 'rejected']);
+            $this->fail('Refund failure should abort rejection.');
+        } catch (\RuntimeException $exception) {
+            $this->assertEquals('Ledger unavailable', $exception->getMessage());
+        }
+
+        $this->assertEquals('pending', Order::findOrFail($id)->status);
+        $this->assertEquals(90, $user->fresh()->balance);
+        $this->assertEquals(0, DB::table('transactions')->count());
+    }
+
+    public function test_safety_adjustment_uses_current_balance_and_ledger(): void
+    {
+        $user = User::create(['balance' => 50]);
+        User::findOrFail($user->id)->addBalance(20, 'deposit', 'Deposit');
+        $user->adjustBalance(-10, 'Manual debit');
+        $user->adjustBalance(5, 'Manual credit');
+        $this->assertEquals(65, $user->fresh()->balance);
+        $this->assertDatabaseHas('transactions', ['type' => 'purchase', 'amount' => -10]);
+        $this->assertDatabaseHas('transactions', ['type' => 'deposit', 'amount' => 5]);
+    }
+
+    public function test_safety_balance_edit_field_is_disabled_and_not_dehydrated(): void
+    {
+        $page = app(\App\Filament\Resources\UserResource\Pages\ManageUsers::class);
+        $form = \App\Filament\Resources\UserResource::form(\Filament\Forms\Form::make($page));
+        $balance = collect($form->getFlatComponents())->first(
+            fn ($component) => $component instanceof TextInput && $component->getName() === 'balance'
+        );
+
+        $this->assertNotNull($balance);
+        $this->assertTrue($balance->isDisabled());
+        $this->assertFalse($balance->isDehydrated());
+
+        $table = \App\Filament\Resources\UserResource::table(\Filament\Tables\Table::make($page));
+        $action = $table->getAction('adjustBalance');
+        $this->assertNotNull($action);
+        $user = User::create(['balance' => 50]);
+        $action->getActionFunction()($user, ['amount' => 20, 'description' => 'Manual credit']);
+        $this->assertEquals(70, $user->fresh()->balance);
+        $this->assertDatabaseHas('transactions', ['type' => 'deposit', 'amount' => 20]);
+    }
+
+    public function test_safety_batch_failure_logging_omits_customer_input(): void
+    {
+        $user = User::create(['balance' => 90]);
+        $service = Service::create(['price' => 10]);
+        $id = (string) \Illuminate\Support\Str::uuid();
+        DB::table('batch_order_settlements')->insert([
+            'id' => $id, 'user_id' => $user->id, 'service_id' => $service->id, 'amount' => 10,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        \Illuminate\Support\Facades\Log::shouldReceive('error')->once()->with(
+            'Batch order processing error.',
+            Mockery::on(fn ($context) => $context['error_code'] === 'batch_order_permanently_failed'
+                && ! str_contains(json_encode($context), 'CUSTOMER_SECRET'))
+        );
+        $job = new \App\Jobs\ProcessBatchOrderJob($user, $service, ['curp' => 'CUSTOMER_SECRET'], null, $id);
+        $job->failed(new \RuntimeException('CUSTOMER_SECRET'));
+        $this->assertEquals(100, $user->fresh()->balance);
     }
 
     protected function tearDown(): void

@@ -79,8 +79,10 @@ class UserResource extends Resource
                         ->placeholder('Público (predeterminado)')
                         ->exists('pricing_tiers', 'id'),
                     Forms\Components\TextInput::make('balance')
+                        ->label('Saldo')
                         ->prefix('$')
-                        ->required()
+                        ->disabled()
+                        ->dehydrated(false)
                         ->numeric()
                         ->default(0),
                     Forms\Components\Toggle::make('is_admin')
@@ -144,6 +146,28 @@ class UserResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('adjustBalance')
+                    ->label('Ajustar saldo')
+                    ->authorize(fn (): bool => auth()->user()?->is_admin === true)
+                    ->form([
+                        Forms\Components\TextInput::make('amount')
+                            ->label('Importe (+ abono / - cargo)')
+                            ->numeric()
+                            ->required()
+                            ->step(0.01),
+                        Forms\Components\TextInput::make('description')
+                            ->label('Motivo')
+                            ->required()
+                            ->maxLength(200),
+                    ])
+                    ->action(function (User $record, array $data): void {
+                        $record->adjustBalance((float) $data['amount'], 'Ajuste manual: ' . $data['description']);
+
+                        \Filament\Notifications\Notification::make()
+                            ->title('Saldo ajustado')
+                            ->success()
+                            ->send();
+                    }),
                 Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([

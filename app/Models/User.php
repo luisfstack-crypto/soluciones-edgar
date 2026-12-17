@@ -99,6 +99,54 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $this->hasMany(Transaction::class);
     }
 
+    public static function refundOrder(Order $order, string $description): float
+    {
+        return \DB::transaction(function () use ($order, $description) {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $amount = (float) ($lockedOrder->price_at_purchase ?? $lockedOrder->service->price);
+
+            if ($amount <= 0 || $lockedOrder->isTerminal()) {
+                return 0.0;
+            }
+
+            $alreadyRefunded = Transaction::where('type', 'refund')
+                ->where(function ($query) use ($lockedOrder) {
+                    $query->where('refund_order_id', $lockedOrder->id)
+                        ->orWhere(function ($query) use ($lockedOrder) {
+                            $query->where('reference_type', Order::class)
+                                ->where('reference_id', $lockedOrder->id);
+                        });
+                })->exists();
+
+            if ($alreadyRefunded) {
+                return 0.0;
+            }
+
+            $user = static::query()->lockForUpdate()->findOrFail($lockedOrder->user_id);
+            $transaction = $user->credit($amount, $description, $lockedOrder);
+            $transaction->forceFill(['refund_order_id' => $lockedOrder->id])->save();
+
+            return $amount;
+        });
+    }
+
+    public function adjustBalance(float $amount, string $description): Transaction
+    {
+        return \DB::transaction(function () use ($amount, $description) {
+            $user = static::query()->lockForUpdate()->findOrFail($this->id);
+            if (! is_finite($amount) || $amount == 0 || round($amount, 2) != $amount
+                || (float) $user->balance + $amount < 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'amount' => 'Introduce un importe válido que no deje el saldo negativo.',
+                ]);
+            }
+
+            return $amount > 0
+                ? $user->addBalance($amount, 'deposit', $description)
+                : $user->subtractBalance(-$amount, $description);
+        });
+    }
+
     public function credit(float $amount, string $description, $reference = null)
     {
         return \DB::transaction(function () use ($amount, $description, $reference) {
@@ -132,7 +180,8 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     public function subtractBalance(float $amount, string $description, $reference = null)
     {
          return \DB::transaction(function () use ($amount, $description, $reference) {
-            if (! $this->is_admin && $this->balance < $amount) {
+            $user = static::query()->lockForUpdate()->findOrFail($this->id);
+            if (! $user->is_admin && $user->balance < $amount) {
                 throw new \Exception('Saldo insuficiente');
             }
             $this->decrement('balance', $amount);

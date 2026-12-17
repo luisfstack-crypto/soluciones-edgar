@@ -35,148 +35,140 @@ class ProcessBatchOrderJob implements ShouldQueue
         public readonly Service $service,
         public readonly array   $inputData,
         public readonly ?array $pricingSnapshot = null,
+        public readonly ?string $settlementId = null,
     ) {}
 
     public function handle(): void
     {
-        // If the whole batch was cancelled before this job ran, skip it.
-        if ($this->batch()?->cancelled()) {
-            Log::info('ProcessBatchOrderJob: batch cancelled, skipping.', [
-                'batch_id'   => $this->batch()?->id,
-                'service_id' => $this->service->id,
-                'user_id'    => $this->user->id,
-            ]);
-            return;
-        }
-
-        $this->service->refresh();
-
         try {
             DB::transaction(function () {
-                $service = Service::query()->lockForUpdate()->findOrFail($this->service->id);
+                $settlement = $this->lockSettlement();
+                if ($settlement->status !== 'pending') {
+                    return;
+                }
 
-                $snapshot = $this->pricingSnapshot ?? [
-                    'price_at_purchase' => $service->price,
-                    'service_price_snapshot' => $service->price,
-                    'service_cost_snapshot' => $service->cost ?? 0,
-                    'pricing_tier_id' => app(\App\Services\PricingService::class)->quote($service, null)['pricing_tier_id'],
-                ];
+                if ($this->batch()?->cancelled()) {
+                    $this->refundSettlement($settlement, 'Reembolso por lote cancelado');
+                    return;
+                }
 
-                if ($snapshot['pricing_tier_id'] !== null && ! \App\Models\PricingTier::whereKey($snapshot['pricing_tier_id'])->exists()) {
+                $service = Service::query()->lockForUpdate()->findOrFail($settlement->service_id);
+                $user = User::query()->lockForUpdate()->findOrFail($settlement->user_id);
+
+                if (! $service->isAvailable()) {
+                    $this->refundSettlement($settlement, 'Reembolso por servicio no disponible (Pedido por lote)');
+                    Notification::make()
+                        ->title('Servicio no disponible')
+                        ->body($service->unavailableReason())
+                        ->warning()
+                        ->sendToDatabase($user);
+                    return;
+                }
+
+                if (Order::hasPendingDuplicate($user->id, $service->id, $this->inputData)) {
+                    $this->refundSettlement($settlement, 'Reembolso por pedido duplicado (Pedido por lote)');
+                    return;
+                }
+
+                $snapshot = $this->pricingSnapshot;
+                if (($snapshot['pricing_tier_id'] ?? null) !== null
+                    && ! \App\Models\PricingTier::whereKey($snapshot['pricing_tier_id'])->exists()) {
                     $snapshot['pricing_tier_id'] = null;
                 }
 
-                if (! $service->isAvailable()) {
-                    $this->user->credit(
-                        $snapshot['price_at_purchase'],
-                        "Reembolso por servicio no disponible (Pedido por lote)",
-                    );
-
-                    $reason = $service->unavailableReason();
-                    Log::warning('ProcessBatchOrderJob: unavailable service, order skipped and refunded.', [
-                        'batch_id' => $this->batch()?->id,
-                        'service_id' => $service->id,
-                        'user_id' => $this->user->id,
-                        'reason' => $reason,
-                    ]);
-
-                    Notification::make()
-                        ->title('Servicio no disponible')
-                        ->body($reason)
-                        ->warning()
-                        ->sendToDatabase($this->user);
-
-                    return;
-                }
-
-                // Guard: block identical in-flight orders (same user / service / data)
-                $alreadyExists = false;
-
-                try {
-                    $alreadyExists = Order::where('user_id', $this->user->id)
-                        ->where('service_id', $this->service->id)
-                        ->whereIn('status', ['pending', 'processing'])
-                        ->whereJsonContains('input_data', $this->inputData)
-                        ->exists();
-                } catch (\Throwable) {
-                    // Driver does not support whereJsonContains — fall back to PHP comparison.
-                    $alreadyExists = Order::where('user_id', $this->user->id)
-                        ->where('service_id', $this->service->id)
-                        ->whereIn('status', ['pending', 'processing'])
-                        ->get()
-                        ->contains(fn (Order $o) => $o->input_data === $this->inputData);
-                }
-
-                if ($alreadyExists) {
-                    Log::warning('ProcessBatchOrderJob: duplicate order skipped.', [
-                        'batch_id'    => $this->batch()?->id,
-                        'service_code' => $this->service->code,
-                        'user_id'     => $this->user->id,
-                        'input_data'  => $this->inputData,
-                    ]);
-                    $this->user->credit($snapshot['price_at_purchase'], 'Reembolso por pedido duplicado (Pedido por lote)');
-                    return;
-                }
-
-                // Create the order.
-                // The Order::booted() created hook will automatically dispatch it to DocMX.
                 $order = new Order([
-                    'user_id'                  => $this->user->id,
-                    'service_id'               => $service->id,
-                    'input_data'               => $this->inputData,
-                    'status'                   => 'pending',
-                    'batch_id'                 => $this->batch()?->id,
-                ] + $snapshot);
+                    'user_id' => $user->id,
+                    'service_id' => $service->id,
+                    'input_data' => $this->inputData,
+                    'status' => 'pending',
+                    'batch_id' => $this->batchId,
+                    'idempotency_key' => hash('sha256', 'batch:' . $settlement->id),
+                    'price_at_purchase' => $settlement->amount,
+                ] + ($snapshot ?? []));
                 $order->prepaid = true;
                 $order->save();
 
-                Log::info('ProcessBatchOrderJob: order created.', [
+                DB::table('batch_order_settlements')->where('id', $settlement->id)->update([
+                    'status' => 'ordered',
                     'order_id' => $order->id,
-                    'batch_id' => $this->batch()?->id,
-                    'user_id'  => $this->user->id,
+                    'updated_at' => now(),
                 ]);
 
-                // Notify admins of the new order (same pattern as BuyService::submit).
-                $admins = User::where('is_admin', true)->get();
-                foreach ($admins as $admin) {
-                    Notification::make()
-                        ->title('Nuevo Pedido (Lote)')
-                        ->body("El usuario {$this->user->name} solicitó {$this->service->name} vía lote.")
-                        ->info()
-                        ->actions([
-                            \Filament\Notifications\Actions\Action::make('view')
-                                ->label('Ver Pedido')
-                                ->url("/admin/orders/{$order->id}/edit"),
-                        ])
-                        ->sendToDatabase($admin);
-                }
+                Notification::make()
+                    ->title('Nuevo Pedido (Lote)')
+                    ->body("El usuario {$user->name} solicitó {$service->name} vía lote.")
+                    ->info()
+                    ->actions([
+                        \Filament\Notifications\Actions\Action::make('view')
+                            ->label('Ver Pedido')
+                            ->url("/admin/orders/{$order->id}/edit"),
+                    ])
+                    ->sendToDatabase(User::where('is_admin', true)->get());
             });
-        } catch (\Throwable $e) {
-            // Log the failure so it is visible in Laravel logs and the failed_jobs table.
-            Log::error('ProcessBatchOrderJob: failed to create order.', [
-                'batch_id'    => $this->batch()?->id,
-                'service_code' => $this->service->code,
-                'user_id'     => $this->user->id,
-                'input_data'  => $this->inputData,
-                'error'       => $e->getMessage(),
-            ]);
+        } catch (\Throwable $exception) {
+            $this->logFailure($exception, 'batch_order_creation_failed');
 
-            // Re-throw so Laravel marks this job as failed and the batch tracks it.
-            throw $e;
+            // The queue also persists exception messages, so only expose a fixed message.
+            throw new \RuntimeException('Batch order processing failed.');
         }
     }
 
-    /**
-     * Handle a job failure after all retry attempts are exhausted.
-     */
     public function failed(\Throwable $exception): void
     {
-        Log::error('ProcessBatchOrderJob: permanently failed after retries.', [
-            'batch_id'    => $this->batch()?->id,
+        $this->logFailure($exception, 'batch_order_permanently_failed');
+
+        try {
+            DB::transaction(function () {
+                $settlement = $this->lockSettlement();
+                if ($settlement->status === 'pending') {
+                    $this->refundSettlement($settlement, 'Reembolso por fallo de pedido por lote');
+                }
+            });
+        } catch (\Throwable $settlementException) {
+            $this->logFailure($settlementException, 'batch_refund_settlement_failed');
+            throw new \RuntimeException('Batch refund settlement failed.');
+        }
+    }
+
+    private function lockSettlement(): object
+    {
+        $settlement = DB::table('batch_order_settlements')
+            ->where('id', $this->settlementId ?? null)
+            ->where('user_id', $this->user->id)
+            ->where('service_id', $this->service->id)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $settlement) {
+            // Legacy payloads have no reliable identity for an already charged row.
+            throw new \RuntimeException('Batch settlement is missing.');
+        }
+
+        return $settlement;
+    }
+
+    private function refundSettlement(object $settlement, string $description): void
+    {
+        $user = User::query()->lockForUpdate()->findOrFail($settlement->user_id);
+        if ((float) $settlement->amount > 0) {
+            $user->credit((float) $settlement->amount, $description);
+        }
+
+        DB::table('batch_order_settlements')->where('id', $settlement->id)->update([
+            'status' => 'refunded',
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function logFailure(\Throwable $exception, string $code): void
+    {
+        Log::error('Batch order processing error.', [
+            'batch_id' => $this->batchId,
+            'user_id' => $this->user->id,
+            'service_id' => $this->service->id,
             'service_code' => $this->service->code,
-            'user_id'     => $this->user->id,
-            'input_data'  => $this->inputData,
-            'error'       => $exception->getMessage(),
+            'exception_class' => $exception::class,
+            'error_code' => ($this->settlementId ?? null) === null ? 'legacy_batch_settlement_missing' : $code,
         ]);
     }
 }

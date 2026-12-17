@@ -16,6 +16,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class BuyBatchService extends Page implements HasForms
@@ -192,7 +193,19 @@ class BuyBatchService extends Page implements HasForms
             $user->subtractBalance($totalCost, 'Pago de servicios por lote');
 
             $jobs = collect($rows)
-                ->map(fn (array $row): ProcessBatchOrderJob => new ProcessBatchOrderJob($user, $service, $row, $snapshot))
+                ->map(function (array $row) use ($user, $service, $snapshot): ProcessBatchOrderJob {
+                    $settlementId = (string) Str::uuid();
+                    DB::table('batch_order_settlements')->insert([
+                        'id' => $settlementId,
+                        'user_id' => $user->id,
+                        'service_id' => $service->id,
+                        'amount' => $snapshot['price_at_purchase'],
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    return new ProcessBatchOrderJob($user, $service, $row, $snapshot, $settlementId);
+                })
                 ->all();
 
             Bus::batch($jobs)->allowFailures()->dispatch();

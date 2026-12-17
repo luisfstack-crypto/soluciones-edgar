@@ -34,6 +34,9 @@ class BuyService extends Page implements HasForms
 
     public ?array $data = [];
 
+    #[\Livewire\Attributes\Locked]
+    public ?string $submissionId = null;
+
     public function mount()
     {
         $serviceId = request()->query('service');
@@ -60,6 +63,7 @@ class BuyService extends Page implements HasForms
             return redirect()->to('/app/services');
         }
 
+        $this->submissionId = (string) Str::uuid();
         $this->form->fill();
     }
     
@@ -367,16 +371,6 @@ class BuyService extends Page implements HasForms
 
         $user = auth()->user();
         
-        $price = app(\App\Services\PricingService::class)->quote($this->service, $user)['price'];
-        if (! $user->is_admin && $user->balance < $price) {
-             Notification::make()
-                ->title('Saldo Insuficiente')
-                ->body("No tienes saldo suficiente. Costo: \${$price}. Saldo disponible: \${$user->balance}")
-                ->danger()
-                ->send();
-             return;
-        }
-
         $inputData = $data['input_data'] ?? [];
         if (($this->service->code ?? '') === 'localizar-nss') {
             $inputData = [
@@ -390,49 +384,38 @@ class BuyService extends Page implements HasForms
             $data['input_data'] = $inputData;
         }
 
-        $existingOrder = false;
-        try {
-            $existingOrder = Order::where('user_id', $user->id)
-                ->where('service_id', $this->service->id)
-                ->whereIn('status', ['pending', 'processing'])
-                ->whereJsonContains('input_data', $inputData)
-                ->exists();
-        } catch (\Throwable $e) {
-            $existingOrder = Order::where('user_id', $user->id)
-                ->where('service_id', $this->service->id)
-                ->whereIn('status', ['pending', 'processing'])
-                ->get()
-                ->contains(function ($order) use ($inputData) {
-                    return $order->input_data == $inputData;
-                });
-        }
-
-        if ($existingOrder) {
-            Notification::make()
-                ->title('Ya cuenta con una solicitud en proceso con el mismo Folio')
-                ->danger()
-                ->send();
-            return;
-        }
+        $this->submissionId ??= (string) Str::uuid();
+        $idempotencyKey = hash('sha256', "single:{$user->id}:{$this->service->id}:{$this->submissionId}");
 
         try {
-            DB::transaction(function () use ($user, $data) {
+            DB::transaction(function () use ($user, $inputData, $idempotencyKey) {
                 $service = Service::query()->lockForUpdate()->findOrFail($this->service->id);
+                $user = \App\Models\User::query()->lockForUpdate()->findOrFail($user->id);
 
-                if (! $service->isAvailable()) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'data' => $service->unavailableReason(),
+                if (Order::where('idempotency_key', $idempotencyKey)->exists()
+                    || Order::hasPendingDuplicate($user->id, $service->id, $inputData)) {
+                    throw ValidationException::withMessages([
+                        'data' => 'Ya cuenta con una solicitud en proceso con el mismo Folio',
                     ]);
                 }
 
-                $user = \App\Models\User::query()->lockForUpdate()->findOrFail($user->id);
+                if (! $service->isAvailable()) {
+                    throw ValidationException::withMessages(['data' => $service->unavailableReason()]);
+                }
+
+                $price = app(\App\Services\PricingService::class)->quote($service, $user)['price'];
+                if (! $user->is_admin && $user->balance < $price) {
+                    throw ValidationException::withMessages(['data' => 'Saldo insuficiente.']);
+                }
+
                 $order = Order::create([
-                     'user_id' => $user->id,
-                     'service_id' => $service->id,
-                     'input_data' => $data['input_data'] ?? [],
-                     'status' => 'pending',
+                    'user_id' => $user->id,
+                    'service_id' => $service->id,
+                    'input_data' => $inputData,
+                    'status' => 'pending',
+                    'idempotency_key' => $idempotencyKey,
                 ]);
-                
+
                 $admins = \App\Models\User::where('is_admin', true)->get();
                 foreach ($admins as $admin) {
                     Notification::make()
@@ -462,7 +445,7 @@ class BuyService extends Page implements HasForms
             
         } catch (\Illuminate\Validation\ValidationException $e) {
             Notification::make()
-                ->title('Servicio no disponible')
+                ->title('No se pudo contratar el servicio')
                 ->body(collect($e->errors())->flatten()->first() ?? 'Este servicio no está disponible por el momento')
                 ->warning()
                 ->send();

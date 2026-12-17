@@ -3,11 +3,28 @@
 namespace App\Observers;
 
 use App\Models\Order;
+use App\Models\User;
+use Illuminate\Validation\ValidationException;
 
 class OrderObserver
 {
     public function updating(Order $order): void
     {
+        if ($order->isDirty('status')) {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($lockedOrder->isTerminal() && $lockedOrder->status === $order->status) {
+                $order->syncOriginalAttribute('status');
+            } elseif ($lockedOrder->isTerminal()) {
+                throw ValidationException::withMessages([
+                    'status' => 'No se puede cambiar el estado de un pedido finalizado.',
+                ]);
+            }
+
+            if ($order->status === 'rejected' && ! $lockedOrder->isTerminal()) {
+                User::refundOrder($lockedOrder, "Reembolso por pedido #{$order->id} (Servicio no disponible/Rechazado)");
+            }
+        }
+
         if ($order->isDirty('status') && $order->status === 'completed' && ! $order->completed_at) {
             $order->completed_at = now();
         }
@@ -91,33 +108,22 @@ class OrderObserver
             $refundAmount = $order->price_at_purchase ?? $order->service->price;
             
             if ($refundAmount > 0) {
-                try {
-                     $order->user->credit(
-                        $refundAmount, 
-                        "Reembolso por pedido #{$order->id} (Servicio no disponible/Rechazado)",
-                        $order
-                    );
-                    
-                    \Filament\Notifications\Notification::make()
-                        ->title('Reembolso Procesado')
-                        ->body("Se han devuelto \${$refundAmount} al usuario {$order->user->name}.")
-                        ->success()
-                        ->sendToDatabase(\App\Models\User::where('is_admin', true)->get());
+                \Filament\Notifications\Notification::make()
+                    ->title('Reembolso Procesado')
+                    ->body("Se han devuelto \${$refundAmount} al usuario {$order->user->name}.")
+                    ->success()
+                    ->sendToDatabase(User::where('is_admin', true)->get());
 
-                    \Filament\Notifications\Notification::make()
-                        ->title('Pedido Rechazado y Reembolsado')
-                        ->body("Tu pedido de {$order->service->name} no pudo ser completado. Hemos reembolsado \${$refundAmount} a tu cuenta. Motivo: " . ($order->admin_notes ?? 'No especificado'))
-                        ->danger()
-                        ->actions([
-                            \Filament\Notifications\Actions\Action::make('view')
-                                ->label('Ver Detalles')
-                                ->url('/app/movements')
-                        ])
-                        ->sendToDatabase($order->user);
-
-                } catch (\Exception $e) {
-                    \Log::error("Error processing refund for order {$order->id}: " . $e->getMessage());
-                }
+                \Filament\Notifications\Notification::make()
+                    ->title('Pedido Rechazado y Reembolsado')
+                    ->body("Tu pedido de {$order->service->name} no pudo ser completado. Hemos reembolsado \${$refundAmount} a tu cuenta. Motivo: " . ($order->admin_notes ?? 'No especificado'))
+                    ->danger()
+                    ->actions([
+                        \Filament\Notifications\Actions\Action::make('view')
+                            ->label('Ver Detalles')
+                            ->url('/app/movements'),
+                    ])
+                    ->sendToDatabase($order->user);
             } else {
                  \Filament\Notifications\Notification::make()
                     ->title('Pedido Rechazado')
@@ -186,36 +192,18 @@ class OrderObserver
     }
 
     /**
-     * Handle the Order "deleted" event.
+     * Handle the Order "deleting" event.
      */
-    public function deleted(Order $order): void
+    public function deleting(Order $order): void
     {
-        if (($order->price_at_purchase > 0) && $order->status !== 'rejected') {
-             try {
-                 $refundAmount = $order->price_at_purchase;
-                 
-                 $order->user->credit(
-                    $refundAmount, 
-                    "Reembolso por pedido eliminado #{$order->id}",
-                    null 
-                );
-                
-                \Filament\Notifications\Notification::make()
-                    ->title('Pedido Eliminado y Reembolsado')
-                    ->body("Tu pedido de {$order->service->name} ha sido eliminado por un administrador. Se han devuelto \${$refundAmount} a tu cuenta.")
-                    ->warning() 
-                    ->sendToDatabase($order->user);
+        $refundAmount = User::refundOrder($order, "Reembolso por pedido eliminado #{$order->id}");
 
-            } catch (\Exception $e) {
-                \Log::error("Error refunding deleted order {$order->id}: " . $e->getMessage());
-            }
-        } else {
-             \Filament\Notifications\Notification::make()
-                ->title('Pedido Eliminado')
-                ->body("Tu pedido de {$order->service->name} ha sido eliminado por el administrador.")
-                ->danger()
-                ->sendToDatabase($order->user);
-        }
+        \Filament\Notifications\Notification::make()
+            ->title($refundAmount > 0 ? 'Pedido Eliminado y Reembolsado' : 'Pedido Eliminado')
+            ->body("Tu pedido de {$order->service->name} ha sido eliminado por un administrador."
+                . ($refundAmount > 0 ? " Se han devuelto \${$refundAmount} a tu cuenta." : ''))
+            ->warning()
+            ->sendToDatabase($order->user);
     }
 
     public function restored(Order $order): void
