@@ -115,6 +115,28 @@ class Order extends Model
 
             if ($response->successful()) {
                 $update = DocMxOrderUpdate::fromPayload(is_array($payload) ? $payload : []);
+                if ($update->docMxOrderId === null) {
+                    $this->getConnection()->transaction(function (): void {
+                        $current = $this->newQuery()->lockForUpdate()->findOrFail($this->getKey());
+
+                        if ($current->status === 'pending' && blank($current->docmx_order_id)) {
+                            $note = 'DocMX no devolvió un ID de pedido. Se requiere conciliación manual.';
+                            $current->admin_notes = blank($current->admin_notes)
+                                ? $note
+                                : $current->admin_notes . "\n" . $note;
+                            $current->save();
+                        }
+                    });
+
+                    Log::warning('DocMX returned a successful submission without a provider order ID. Manual reconciliation required.', [
+                        'order_id' => $this->id,
+                        'http_status' => $response->status(),
+                        'response_keys' => is_array($payload) ? array_keys($payload) : [],
+                    ]);
+
+                    return;
+                }
+
                 $update->applyTo($this);
 
                 Log::info('Order accepted by DocMX.', [

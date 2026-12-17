@@ -23,10 +23,16 @@ class SyncDocMxOrders extends Command
                         ->where(fn ($query) => $query->whereNull('result_file_path')->orWhere('result_file_path', ''));
                 });
         });
-        $missingIds = (clone $orders)->whereNull('docmx_order_id')->count();
+        $missingIds = 0;
         $failed = 0;
 
-        foreach ($orders->whereNotNull('docmx_order_id')->lazyById() as $order) {
+        foreach ($orders->lazyById() as $order) {
+            if (blank($order->docmx_order_id)) {
+                $missingIds++;
+
+                continue;
+            }
+
             try {
                 $update = DocMxOrderUpdate::fromPayload($docMx->getOrder($order->docmx_order_id));
 

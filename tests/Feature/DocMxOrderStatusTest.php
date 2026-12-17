@@ -86,6 +86,7 @@ class DocMxOrderStatusTest extends TestCase
     public function test_creation_parses_nested_response_and_persists_status_and_provider_id(string $status, string $expected): void
     {
         Http::fake(['*/api/b2b/orders' => Http::response([
+            'docmx_order_id' => ' ',
             'Data' => ['ID' => 'provider-42', 'Status' => strtoupper($status)],
         ], 201)]);
 
@@ -159,6 +160,103 @@ class DocMxOrderStatusTest extends TestCase
         ]);
     }
 
+    public function test_submission_persists_provider_id_and_status_before_a_failed_download(): void
+    {
+        Log::spy();
+        $storage = Storage::fake('s3');
+        $url = 'https://example.test/result.pdf?token=private-token';
+        $payload = ['data' => ['id' => 'provider-42', 'status' => 'completed', 'document_url' => $url]];
+        Http::fake([
+            '*/api/b2b/orders' => Http::response($payload, 201),
+            '*/api/b2b/orders/provider-42' => Http::response($payload),
+            $url => Http::sequence()->push('private-token', 503)->push('%PDF-1.7'),
+        ]);
+
+        $order = new Order(['status' => 'pending', 'input_data' => []]);
+        $order->setRelation('service', new Service(['code' => 'test-service', 'form_schema' => []]));
+        $order->save();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'docmx_order_id' => 'provider-42',
+            'status' => 'completed',
+            'result_file_path' => null,
+        ]);
+        Log::shouldHaveReceived('error')->once()->with('Could not retrieve or store the DocMX result document.', [
+            'order_id' => $order->id,
+            'exception_type' => \Illuminate\Http\Client\RequestException::class,
+        ]);
+
+        $this->artisan('docmx:sync-orders', ['--apply' => true])->assertSuccessful();
+        $storage->assertExists($order->fresh()->result_file_path);
+        self::assertSame('provider-42', $order->fresh()->docmx_order_id);
+    }
+
+    public function test_webhook_persists_provider_id_and_status_when_storage_fails(): void
+    {
+        Log::spy();
+        $url = 'https://example.test/result.pdf';
+        $id = DB::table('orders')->insertGetId(['status' => 'pending']);
+        $payload = ['data' => [
+            'external_order_id' => $id,
+            'id' => 'provider-42',
+            'status' => 'completed',
+            'document_url' => $url,
+        ]];
+        Http::fake([
+            $url => Http::response('%PDF-1.7'),
+            '*/api/b2b/orders/provider-42' => Http::response($payload),
+        ]);
+        $filesystem = Storage::getFacadeRoot();
+        $disk = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+        $disk->shouldReceive('put')->once()->andReturn(false);
+        Storage::shouldReceive('disk')->with('s3')->once()->andReturn($disk);
+
+        $this->sendWebhook($payload)->assertOk();
+        $this->assertDatabaseHas('orders', [
+            'id' => $id,
+            'docmx_order_id' => 'provider-42',
+            'status' => 'completed',
+            'result_file_path' => null,
+        ]);
+        Log::shouldHaveReceived('error')->once()->with('Could not retrieve or store the DocMX result document.', [
+            'order_id' => $id,
+            'exception_type' => \RuntimeException::class,
+        ]);
+
+        Storage::swap($filesystem);
+        $storage = Storage::fake('s3');
+        $this->artisan('docmx:sync-orders', ['--apply' => true])->assertSuccessful();
+        $storage->assertExists(Order::findOrFail($id)->result_file_path);
+    }
+
+    public function test_successful_submission_without_provider_id_stays_pending_for_manual_reconciliation(): void
+    {
+        Log::spy();
+        Http::fake(['*/api/b2b/orders' => Http::response([
+            'data' => ['id' => '  ', 'status' => 'rejected', 'message' => 'private-token'],
+            'document_url' => 'https://example.test/?token=private-token',
+        ], 202)]);
+
+        $order = new Order(['status' => 'pending', 'input_data' => []]);
+        $order->setRelation('service', new Service(['code' => 'test-service', 'form_schema' => []]));
+        $order->save();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'docmx_order_id' => null,
+            'status' => 'pending',
+            'admin_notes' => 'DocMX no devolvió un ID de pedido. Se requiere conciliación manual.',
+            'result_file_path' => null,
+        ]);
+        Log::shouldHaveReceived('warning')->once()->with(
+            'DocMX returned a successful submission without a provider order ID. Manual reconciliation required.',
+            ['order_id' => $order->id, 'http_status' => 202, 'response_keys' => ['data', 'document_url']],
+        );
+        Log::shouldNotHaveReceived('info');
+        Http::assertSentCount(1);
+    }
+
     public function test_unmatched_payload_is_logged_without_secrets_and_does_not_update_orders(): void
     {
         Log::spy();
@@ -222,16 +320,22 @@ class DocMxOrderStatusTest extends TestCase
     {
         $orderId = DB::table('orders')->insertGetId(['status' => 'pending', 'docmx_order_id' => 'provider-42']);
         $legacyId = DB::table('orders')->insertGetId(['status' => 'pending']);
+        $emptyId = DB::table('orders')->insertGetId(['status' => 'pending', 'docmx_order_id' => '']);
+        $whitespaceId = DB::table('orders')->insertGetId(['status' => 'processing', 'docmx_order_id' => " \t"]);
         $completedId = DB::table('orders')->insertGetId(['status' => 'completed', 'docmx_order_id' => 'other', 'result_file_path' => 'existing.pdf']);
         Http::fake(['*/api/b2b/orders/provider-42' => Http::response([
             'data' => ['id' => 'provider-42', 'status' => 'started'],
         ])]);
 
-        $this->artisan('docmx:sync-orders')->assertSuccessful();
+        $this->artisan('docmx:sync-orders')
+            ->expectsOutput('Skipped 3 active order(s) without a stored DocMX order ID.')
+            ->assertSuccessful();
         $this->assertDatabaseHas('orders', ['id' => $orderId, 'status' => 'pending']);
         $this->artisan('docmx:sync-orders', ['--apply' => true])->assertSuccessful();
         $this->assertDatabaseHas('orders', ['id' => $orderId, 'status' => 'processing']);
         $this->assertDatabaseHas('orders', ['id' => $legacyId, 'status' => 'pending']);
+        $this->assertDatabaseHas('orders', ['id' => $emptyId, 'status' => 'pending']);
+        $this->assertDatabaseHas('orders', ['id' => $whitespaceId, 'status' => 'processing']);
         $this->assertDatabaseHas('orders', ['id' => $completedId, 'status' => 'completed']);
         Http::assertSentCount(2);
     }

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use UnexpectedValueException;
@@ -31,14 +32,19 @@ final readonly class DocMxOrderUpdate
         $externalId = self::text($fields['external_order_id'] ?? $fields['externalorderid'] ?? null);
         $localId = filter_var($externalId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
-        $providerId = self::text(
-            $fields['docmx_order_id'] ?? $fields['docmxorderid'] ?? $fields['order_id']
-            ?? $fields['orderid'] ?? $details['id'] ?? ($webhook ? null : ($data['id'] ?? null))
-        );
+        $providerId = null;
+        foreach (['docmx_order_id', 'docmxorderid', 'order_id', 'orderid', 'id'] as $key) {
+            $providerId = self::text($details[$key] ?? null)
+                ?? ($webhook && $key === 'id' ? null : self::text($data[$key] ?? null));
+            if ($providerId !== null && strlen($providerId) <= 255) {
+                break;
+            }
+            $providerId = null;
+        }
 
         return new self(
             $localId === false ? null : $localId,
-            $providerId !== null && strlen($providerId) <= 255 ? $providerId : null,
+            $providerId,
             $eventStatus ?? self::normalizeStatus($fields['status'] ?? $fields['state'] ?? null),
             self::text($fields['document_url'] ?? $fields['documenturl'] ?? null),
             self::text($fields['error_message'] ?? $fields['errormessage'] ?? $fields['message'] ?? null),
@@ -74,7 +80,7 @@ final readonly class DocMxOrderUpdate
         $storedId = $order->getRawOriginal('docmx_order_id');
 
         return ($this->localOrderId === null || $this->localOrderId === $order->getKey())
-            && ($this->docMxOrderId === null || $storedId === null || $this->docMxOrderId === $storedId);
+            && ($this->docMxOrderId === null || blank($storedId) || $this->docMxOrderId === $storedId);
     }
 
     public function advances(string $status): bool
@@ -94,21 +100,59 @@ final readonly class DocMxOrderUpdate
 
     public function applyTo(Order $order): bool
     {
-        return $order->getConnection()->transaction(function () use ($order): bool {
+        [$advances, $recoverDocument] = $order->getConnection()->transaction(function () use ($order): array {
             $current = $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
 
             if (! $this->matches($current)) {
                 throw new UnexpectedValueException('DocMX order identifiers do not match.');
             }
 
-            if ($this->docMxOrderId !== null && $current->getRawOriginal('docmx_order_id') === null) {
+            if ($this->docMxOrderId !== null && blank($current->getRawOriginal('docmx_order_id'))) {
                 $current->docmx_order_id = $this->docMxOrderId;
             }
 
             $advances = $this->advances($current->status);
 
-            if ($this->status === 'completed' && $this->documentUrl !== null
-                && ($advances || $this->canRecoverDocument($current)) && blank($current->result_file_path)) {
+            if ($advances) {
+                if ($this->status === 'rejected') {
+                    $current->admin_notes = 'Error DocMX: ' . ($this->errorMessage ?? 'Pedido rechazado.');
+                }
+
+                $current->status = $this->status;
+            }
+
+            if ($current->isDirty()) {
+                $current->save();
+            }
+
+            return [$advances, $this->canRecoverDocument($current)];
+        });
+
+        if (! $recoverDocument) {
+            return $advances;
+        }
+
+        if ($order->getConnection()->transactionLevel() > 0) {
+            $order->getConnection()->afterCommit(fn () => $this->storeDocument($order));
+
+            return $advances;
+        }
+
+        $documentRecovered = $this->storeDocument($order);
+
+        return $advances || $documentRecovered;
+    }
+
+    private function storeDocument(Order $order): bool
+    {
+        try {
+            return $order->getConnection()->transaction(function () use ($order): bool {
+                $current = $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
+
+                if (! $this->matches($current) || ! $this->canRecoverDocument($current)) {
+                    return false;
+                }
+
                 $content = Http::withHeaders(['ngrok-skip-browser-warning' => 'true'])
                     ->timeout(15)
                     ->get($this->documentUrl)
@@ -121,23 +165,17 @@ final readonly class DocMxOrderUpdate
                 }
 
                 $current->result_file_path = $path;
-            }
-
-            if ($advances) {
-                if ($this->status === 'rejected') {
-                    $current->admin_notes = 'Error DocMX: ' . ($this->errorMessage ?? 'Pedido rechazado.');
-                }
-
-                $current->status = $this->status;
-            }
-
-            $documentRecovered = $current->isDirty('result_file_path');
-
-            if ($current->isDirty()) {
                 $current->save();
-            }
 
-            return $advances || $documentRecovered;
-        });
+                return true;
+            });
+        } catch (\Throwable $exception) {
+            Log::error('Could not retrieve or store the DocMX result document.', [
+                'order_id' => $order->getKey(),
+                'exception_type' => $exception::class,
+            ]);
+
+            return false;
+        }
     }
 }
