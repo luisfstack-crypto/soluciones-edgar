@@ -1,5 +1,10 @@
 <x-filament-panels::page>
-    @php($quote = app(\App\Services\PricingService::class)->quote($service, auth()->user()))
+    @php
+        $quote = app(\App\Services\PricingService::class)->quote($service, auth()->user());
+        $userBalance = (float) (auth()->user()->balance ?? 0);
+        $servicePrice = $quote['price'];
+        $projectedBalance = $userBalance - $servicePrice;
+    @endphp
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="md:col-span-1 space-y-6">
              <!-- Service Card -->
@@ -30,11 +35,6 @@
              </div>
              
              <!-- Balance Card -->
-             @php
-                 $userBalance = (float) (auth()->user()->balance ?? 0);
-                 $servicePrice = (float) ($quote['price'] ?? 0);
-                 $projectedBalance = $userBalance - $servicePrice;
-             @endphp
              <div class="p-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 ring-1 ring-gray-950/5 dark:ring-white/10">
                  <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Tu Saldo Disponible</h3>
                  <p class="text-2xl font-bold text-gray-900 dark:text-white">${{ number_format($userBalance, 2) }} MXN</p>

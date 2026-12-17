@@ -7,7 +7,9 @@
                     <tr class="border-b"><th>Servicio</th><th>Público</th><th>Costo DocMX</th><th>Precio del nivel</th><th>Ganancia / pérdida</th></tr>
                 </thead>
                 <tbody>
-                    @php($losses = [])
+                    @php
+                        $losses = [];
+                    @endphp
                     @foreach ($services as $service)
                         @php
                             $value = $prices[$service->id] ?? null;

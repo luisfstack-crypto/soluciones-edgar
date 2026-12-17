@@ -56,6 +56,9 @@ class ClientServiceCatalogTest extends TestCase
             $table->decimal('price', 10, 2);
             $table->decimal('suggested_price', 10, 2)->nullable();
             $table->string('processing_time')->nullable();
+            $table->string('code')->nullable();
+            $table->string('active_schedule')->nullable();
+            $table->json('form_schema')->nullable();
             $table->boolean('has_schedule')->default(false);
             $table->json('schedule_days')->nullable();
             $table->time('schedule_start')->nullable();
@@ -143,6 +146,64 @@ class ClientServiceCatalogTest extends TestCase
         $response->assertSee('Servicio sin categoría');
         $response->assertSee('En mantenimiento');
         $response->assertSee('Regresamos pronto');
+    }
+
+    public function test_client_can_open_single_service_purchase_page(): void
+    {
+        $client = User::create([
+            'name' => 'Client',
+            'email' => 'buyer@example.test',
+            'email_verified_at' => now(),
+            'password' => 'password',
+            'balance' => 100,
+            'is_admin' => false,
+        ]);
+        $service = Service::create([
+            'name' => 'Localizar NSS',
+            'code' => 'localizar-nss',
+            'price' => 20,
+        ]);
+
+        $this->withoutExceptionHandling();
+        $this->actingAs($client)->get('/app/buy-service?service='.$service->id)
+            ->assertOk()
+            ->assertSee('20.00 MXN')
+            ->assertSee('80.00 MXN')
+            ->assertDontSee('Precio especial');
+    }
+
+    public function test_client_purchase_page_displays_special_price_and_projected_balance(): void
+    {
+        Schema::create('orders', function (Blueprint $table): void {
+            $table->id();
+        });
+        (require database_path('migrations/2026_12_17_000001_create_pricing_tiers.php'))->up();
+        (new \Database\Seeders\PricingTierSeeder())->run();
+
+        $tier = \App\Models\PricingTier::where('seed_key', 'reseller')->firstOrFail();
+        $client = User::create([
+            'name' => 'Client',
+            'email' => 'buyer@example.test',
+            'email_verified_at' => now(),
+            'password' => 'password',
+            'balance' => 100,
+            'is_admin' => false,
+            'pricing_tier_id' => $tier->id,
+        ]);
+        $service = Service::create([
+            'name' => 'Localizar NSS',
+            'code' => 'localizar-nss',
+            'price' => 20,
+        ]);
+        $service->tierPrices()->create(['pricing_tier_id' => $tier->id, 'price' => 16]);
+
+        $this->withoutExceptionHandling();
+        $this->actingAs($client)->get('/app/buy-service?service='.$service->id)
+            ->assertOk()
+            ->assertSee('16.00 MXN')
+            ->assertSee('84.00 MXN')
+            ->assertSee('Precio especial')
+            ->assertDontSee('Revendedor');
     }
 
     public function test_normal_service_does_not_show_maintenance_label(): void
