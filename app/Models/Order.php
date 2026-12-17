@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\DocMxOrderUpdate;
+use App\Services\DocMxService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
-use App\Services\DocMxService;
 use Illuminate\Support\Facades\Log;
 
 class Order extends Model
@@ -31,73 +31,88 @@ class Order extends Model
     protected static function booted(): void
     {
         static::created(function (Order $order) {
-            try {
-                $formData = is_array($order->input_data) ? $order->input_data : [];
-                $serviceCode = $order->service?->code ?? (string) $order->service_id;
-                $docMx = new DocMxService();
-                $formData = $docMx->normalizeFormData($serviceCode, $formData);
-                $formSchema = $order->service?->form_schema ?? [];
-                $missingFields = $docMx->missingFields($serviceCode, $formSchema, $formData);
+            if ($order->getConnection()->transactionLevel() > 0) {
+                $order->getConnection()->afterCommit(fn () => $order->submitToDocMx());
 
-                if ($missingFields !== []) {
-                    Log::warning('Order not sent to DocMX because required fields are missing.', [
-                        'order_id' => $order->id,
-                        'service_code' => $order->service?->code,
-                        'missing_fields' => $missingFields,
-                    ]);
-
-                    $canonicalMissingFields = array_values(array_intersect(
-                        $missingFields,
-                        $docMx->canonicalFields($serviceCode)
-                    ));
-
-                    if ($canonicalMissingFields !== []) {
-                        $order->update([
-                            'status' => 'rejected',
-                            'admin_notes' => 'Campos requeridos ausentes: ' . implode(', ', $canonicalMissingFields),
-                        ]);
-
-                        return;
-                    }
-                }
-
-                $docMxFormData = $docMx->buildFormData($serviceCode, $formData);
-                $response = $docMx->createOrder(
-                    $serviceCode, 
-                    $docMxFormData,
-                    (string) $order->id
-                );
-
-                if ($response->successful()) {
-                    Log::info("Order {$order->id} sent to DocMX.", ['docmx_response' => $response->json()]);
-                } else {
-                    $errorData = $response->json() ?? [];
-                    $errorMessage = $errorData['message'] ?? $response->body();
-                    $statusCode = $response->status();
-
-                    Log::error("DocMX rejected order {$order->id} [HTTP {$statusCode}]: {$errorMessage}", [
-                        'payload' => [
-                            'service_id' => $serviceCode,
-                            'form_data' => $docMxFormData,
-                            'external_order_id' => (string) $order->id,
-                        ],
-                        'response' => $errorData,
-                    ]);
-
-                    $order->update([
-                        'status' => 'rejected',
-                        'admin_notes' => "Error DocMX ({$statusCode}): {$errorMessage}",
-                    ]);
-                }
-
-            } catch (\Throwable $e) {
-                Log::error("Failed to send order {$order->id} to DocMX: " . $e->getMessage());
-
-                $order->update([
-                    'admin_notes' => "Fallo de conexión DocMX: " . $e->getMessage(),
-                ]);
+                return;
             }
+
+            $order->submitToDocMx();
         });
+    }
+
+    private function submitToDocMx(): void
+    {
+        try {
+            $formData = is_array($this->input_data) ? $this->input_data : [];
+            $serviceCode = $this->service?->code ?? (string) $this->service_id;
+            $docMx = new DocMxService();
+            $formData = $docMx->normalizeFormData($serviceCode, $formData);
+            $formSchema = $this->service?->form_schema ?? [];
+            $missingFields = $docMx->missingFields($serviceCode, $formSchema, $formData);
+
+            if ($missingFields !== []) {
+                Log::warning('Order not sent to DocMX because required fields are missing.', [
+                    'order_id' => $this->id,
+                    'service_code' => $this->service?->code,
+                    'missing_fields' => $missingFields,
+                ]);
+
+                $canonicalMissingFields = array_values(array_intersect(
+                    $missingFields,
+                    $docMx->canonicalFields($serviceCode)
+                ));
+
+                if ($canonicalMissingFields !== []) {
+                    $this->update([
+                        'status' => 'rejected',
+                        'admin_notes' => 'Campos requeridos ausentes: ' . implode(', ', $canonicalMissingFields),
+                    ]);
+
+                    return;
+                }
+            }
+
+            $docMxFormData = $docMx->buildFormData($serviceCode, $formData);
+            $response = $docMx->createOrder(
+                $serviceCode,
+                $docMxFormData,
+                (string) $this->id
+            );
+
+            $payload = $response->json();
+
+            if ($response->successful()) {
+                $update = DocMxOrderUpdate::fromPayload(is_array($payload) ? $payload : []);
+                $update->applyTo($this);
+
+                Log::info('Order accepted by DocMX.', [
+                    'order_id' => $this->id,
+                    'status' => $update->status,
+                    'has_docmx_order_id' => $update->docMxOrderId !== null,
+                ]);
+
+                return;
+            }
+
+            $statusCode = $response->status();
+            $message = data_get($payload, 'message');
+            $update = DocMxOrderUpdate::fromPayload([
+                'status' => 'rejected',
+                'error_message' => is_string($message) ? "({$statusCode}) {$message}" : "HTTP {$statusCode}",
+            ]);
+            $update->applyTo($this);
+
+            Log::error('DocMX rejected order submission.', [
+                'order_id' => $this->id,
+                'http_status' => $statusCode,
+            ]);
+        } catch (\Throwable $exception) {
+            Log::error('Could not submit or update the DocMX order.', [
+                'order_id' => $this->id,
+                'exception_type' => $exception::class,
+            ]);
+        }
     }
 
     public function user(): BelongsTo

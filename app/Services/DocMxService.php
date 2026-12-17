@@ -178,7 +178,9 @@ class DocMxService
      */
     public function getOrder(string $docMxOrderId): array
     {
-        return $this->client->get("/orders/{$docMxOrderId}")->json();
+        $orderId = rawurlencode($docMxOrderId);
+
+        return $this->client->timeout(15)->get("/orders/{$orderId}")->throw()->json();
     }
 
 }

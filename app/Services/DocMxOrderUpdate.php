@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Order;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use UnexpectedValueException;
+
+final readonly class DocMxOrderUpdate
+{
+    private function __construct(
+        public ?int $localOrderId,
+        public ?string $docMxOrderId,
+        public ?string $status,
+        private ?string $documentUrl,
+        private ?string $errorMessage,
+    ) {}
+
+    public static function fromPayload(array $payload, bool $webhook = false): self
+    {
+        $data = array_change_key_case($payload);
+        $details = array_change_key_case(is_array($data['data'] ?? null) ? $data['data'] : []);
+        $fields = $details + $data;
+
+        $event = self::text($data['event'] ?? $details['event'] ?? null);
+        $eventStatus = $event && str_starts_with(strtolower($event), 'order.')
+            ? self::normalizeStatus(substr($event, strlen('order.')))
+            : null;
+        $externalId = self::text($fields['external_order_id'] ?? $fields['externalorderid'] ?? null);
+        $localId = filter_var($externalId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        $providerId = self::text(
+            $fields['docmx_order_id'] ?? $fields['docmxorderid'] ?? $fields['order_id']
+            ?? $fields['orderid'] ?? $details['id'] ?? ($webhook ? null : ($data['id'] ?? null))
+        );
+
+        return new self(
+            $localId === false ? null : $localId,
+            $providerId !== null && strlen($providerId) <= 255 ? $providerId : null,
+            $eventStatus ?? self::normalizeStatus($fields['status'] ?? $fields['state'] ?? null),
+            self::text($fields['document_url'] ?? $fields['documenturl'] ?? null),
+            self::text($fields['error_message'] ?? $fields['errormessage'] ?? $fields['message'] ?? null),
+        );
+    }
+
+    private static function normalizeStatus(mixed $value): ?string
+    {
+        $status = self::text($value);
+
+        return match (preg_replace('/[\s-]+/', '_', mb_strtolower($status ?? ''))) {
+            'pending', 'pendiente' => 'pending',
+            'processing', 'in_progress', 'started', 'en_proceso', 'procesando', 'iniciado' => 'processing',
+            'completed', 'finished', 'completado', 'finalizado' => 'completed',
+            'rejected', 'failed', 'canceled', 'cancelled', 'rechazado', 'fallido', 'cancelado' => 'rejected',
+            default => null,
+        };
+    }
+
+    private static function text(mixed $value): ?string
+    {
+        if (! is_string($value) && ! is_int($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
+    public function matches(Order $order): bool
+    {
+        $storedId = $order->getRawOriginal('docmx_order_id');
+
+        return ($this->localOrderId === null || $this->localOrderId === $order->getKey())
+            && ($this->docMxOrderId === null || $storedId === null || $this->docMxOrderId === $storedId);
+    }
+
+    public function advances(string $status): bool
+    {
+        return match ($this->status) {
+            'processing' => $status === 'pending',
+            'completed', 'rejected' => in_array($status, ['pending', 'processing'], true),
+            default => false,
+        };
+    }
+
+    public function applyTo(Order $order): bool
+    {
+        return $order->getConnection()->transaction(function () use ($order): bool {
+            $current = $order->newQuery()->lockForUpdate()->findOrFail($order->getKey());
+
+            if (! $this->matches($current)) {
+                throw new UnexpectedValueException('DocMX order identifiers do not match.');
+            }
+
+            if ($this->docMxOrderId !== null && $current->getRawOriginal('docmx_order_id') === null) {
+                $current->docmx_order_id = $this->docMxOrderId;
+            }
+
+            $advances = $this->advances($current->status);
+
+            if ($this->status === 'completed' && $this->documentUrl !== null
+                && ($advances || $current->status === 'completed') && ! $current->result_file_path) {
+                $content = Http::withHeaders(['ngrok-skip-browser-warning' => 'true'])
+                    ->timeout(15)
+                    ->get($this->documentUrl)
+                    ->throw()
+                    ->body();
+                $path = "order-results/result_{$current->id}_" . now()->timestamp . '.pdf';
+
+                if (! Storage::disk('s3')->put($path, $content)) {
+                    throw new RuntimeException('Could not save the DocMX result document.');
+                }
+
+                $current->result_file_path = $path;
+            }
+
+            if ($advances) {
+                if ($this->status === 'rejected') {
+                    $current->admin_notes = 'Error DocMX: ' . ($this->errorMessage ?? 'Pedido rechazado.');
+                }
+
+                $current->status = $this->status;
+            }
+
+            if ($current->isDirty()) {
+                $current->save();
+            }
+
+            return $advances;
+        });
+    }
+}
