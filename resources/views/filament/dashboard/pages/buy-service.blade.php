@@ -65,8 +65,9 @@
                 {{ $this->form }}
                 
                 <div class="mt-6 flex justify-end">
-                    <x-filament::button type="submit" size="xl" class="w-full md:w-auto">
-                        Pagar y Contratar
+                    <x-filament::button type="submit" size="xl" class="w-full md:w-auto" wire:loading.attr="disabled" wire:target="submit">
+                        <span wire:loading.remove wire:target="submit">Pagar y Contratar</span>
+                        <span wire:loading wire:target="submit">Procesando...</span>
                     </x-filament::button>
                 </div>
             </form>

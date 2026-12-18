@@ -14,6 +14,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class DepositRequestResource extends Resource
 {
@@ -168,7 +169,22 @@ class DepositRequestResource extends Resource
                         try {
                             $quote = app(RechargePromotionService::class)->approve($record, json_decode($data['quote'] ?? '', true) ?? []);
                         } catch (\DomainException $exception) {
-                            Notification::make()->title($exception->getMessage())->warning()->send();
+                            Log::error('Deposit approval validation failed.', ['exception' => $exception]);
+
+                            Notification::make()
+                                ->title('La promoción o el monto cambió. Revisa el saldo acreditado y confirma nuevamente.')
+                                ->warning()
+                                ->send();
+
+                            return;
+                        } catch (\Exception $exception) {
+                            Log::error('Deposit approval failed.', ['exception' => $exception]);
+
+                            Notification::make()
+                                ->title('No se pudo aprobar el depósito')
+                                ->body('Ocurrió un error al procesar la solicitud. Verifica su estado antes de intentarlo nuevamente.')
+                                ->danger()
+                                ->send();
 
                             return;
                         }

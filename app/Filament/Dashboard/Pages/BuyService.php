@@ -17,6 +17,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -473,9 +474,13 @@ class BuyService extends Page implements HasForms
                 ->warning()
                 ->send();
         } catch (\Exception $e) {
-             Notification::make()
-                ->title('Error')
-                ->body('Ocurrió un error al procesar la solicitud: ' . $e->getMessage())
+            Log::error('Service purchase failed.', ['exception' => $e]);
+
+            Notification::make()
+                ->title('No se pudo contratar el servicio')
+                ->body($e->getMessage() === 'Saldo insuficiente'
+                    ? 'Saldo insuficiente.'
+                    : 'Ocurrió un error al procesar tu solicitud. Consulta tus pedidos antes de intentarlo nuevamente.')
                 ->danger()
                 ->send();
         }

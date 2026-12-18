@@ -57,8 +57,9 @@
         </section>
 
         <div class="flex justify-end">
-            <x-filament::button type="submit" size="lg" :disabled="$projectedBalance < 0 || ! $service->isAvailable()">
-                Enviar lote
+            <x-filament::button type="submit" size="lg" :disabled="$projectedBalance < 0 || ! $service->isAvailable()" wire:loading.attr="disabled" wire:target="submit">
+                <span wire:loading.remove wire:target="submit">Enviar lote</span>
+                <span wire:loading wire:target="submit">Procesando...</span>
             </x-filament::button>
         </div>
     </form>

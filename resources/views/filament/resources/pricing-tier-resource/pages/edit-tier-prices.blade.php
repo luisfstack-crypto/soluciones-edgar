@@ -58,6 +58,9 @@
                 @error('confirmed')<p>{{ $message }}</p>@enderror
             </div>
         @endif
-        <x-filament::button type="submit">Guardar precios</x-filament::button>
+        <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="save">
+            <span wire:loading.remove wire:target="save">Guardar precios</span>
+            <span wire:loading wire:target="save">Guardando...</span>
+        </x-filament::button>
     </form>
 </x-filament-panels::page>
