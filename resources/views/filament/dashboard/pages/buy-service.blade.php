@@ -14,8 +14,13 @@
                      <h2 class="text-xl font-bold mb-2 text-gray-900 dark:text-white">{{ $service->name }}</h2>
                      <div class="mb-4 flex flex-wrap items-center justify-end gap-2">
                          <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-lg font-bold font-mono tabular-nums text-right text-green-700 ring-1 ring-inset ring-green-600/20 dark:bg-green-900/30 dark:text-green-300">
-                             {{ \Illuminate\Support\Number::currency($quote['price'], 'MXN', 'es_MX') }} MXN
+                             Tu precio: {{ \Illuminate\Support\Number::currency($quote['price'], 'MXN', 'es_MX') }} MXN
                          </span>
+                         @if(filled($service->suggested_price))
+                             <span class="font-mono tabular-nums text-right text-gray-600 dark:text-gray-400">
+                                 Venta al público: {{ \Illuminate\Support\Number::currency((float) $service->suggested_price, 'MXN', 'es_MX') }} MXN
+                             </span>
+                         @endif
                          @if($quote['special'])
                              <x-filament::badge color="gray">Precio especial</x-filament::badge>
                          @endif
@@ -66,6 +71,11 @@
         
         <div class="md:col-span-2">
             <form wire:submit="submit">
+                @if ($this->quoteChanged)
+                    <p role="status" class="mb-4 rounded-lg border border-warning-300 bg-warning-50 p-4 text-sm font-medium text-warning-800 dark:border-warning-700 dark:bg-gray-900 dark:text-warning-200">
+                        El precio cambió. Revisa el precio actualizado y confirma nuevamente.
+                    </p>
+                @endif
                 {{ $this->form }}
                 
                 <div class="mt-6 flex justify-end">

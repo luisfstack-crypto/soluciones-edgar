@@ -39,6 +39,9 @@ class BuyService extends Page implements HasForms
     public array $purchaseQuote = [];
 
     #[\Livewire\Attributes\Locked]
+    public bool $quoteChanged = false;
+
+    #[\Livewire\Attributes\Locked]
     public ?string $submissionId = null;
 
     public function mount()
@@ -353,6 +356,7 @@ class BuyService extends Page implements HasForms
     {
         $quote = app(\App\Services\PricingService::class)->quote($service, $user);
         $quote['price'] = $user->is_admin ? 0.0 : $quote['price'];
+        $quote['special'] = ! $user->is_admin && $quote['special'];
 
         return ['service_id' => $service->id] + $quote;
     }
@@ -419,6 +423,7 @@ class BuyService extends Page implements HasForms
                 $quote = $this->quoteFor($service, $user);
                 if ($this->purchaseQuote != $quote) {
                     $this->purchaseQuote = $quote;
+                    $this->quoteChanged = true;
                     throw ValidationException::withMessages([
                         'data' => 'El precio cambió. Revisa el precio actualizado y confirma nuevamente.',
                     ]);
@@ -467,7 +472,10 @@ class BuyService extends Page implements HasForms
             return redirect('/app/services'); 
             
         } catch (\Illuminate\Validation\ValidationException $e) {
-            $this->purchaseQuote = $this->quoteFor($this->service->fresh(), $user->fresh());
+            $this->service->refresh();
+            $quote = $this->quoteFor($this->service, $user->fresh());
+            $this->quoteChanged = $this->quoteChanged || $this->purchaseQuote != $quote;
+            $this->purchaseQuote = $quote;
             Notification::make()
                 ->title('No se pudo contratar el servicio')
                 ->body(collect($e->errors())->flatten()->first() ?? 'Este servicio no está disponible por el momento')

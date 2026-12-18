@@ -10,9 +10,18 @@ class ListServices extends ListRecords
 {
     protected static string $resource = ServiceResource::class;
 
+    public function getSubheading(): ?string
+    {
+        return auth()->user()->is_admin ? 'Estás viendo los precios de tu propia cuenta.' : null;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('preview_tier')
+                ->label('Vista previa como cliente')
+                ->url(fn () => \App\Filament\Resources\PricingTierResource::getUrl('index', panel: 'admin'))
+                ->visible(fn () => auth()->user()->is_admin),
             \Filament\Actions\Action::make('create_service')
                 ->label('Crear Nuevo Servicio')
                 ->icon('heroicon-m-plus')

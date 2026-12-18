@@ -45,6 +45,9 @@ class BuyBatchService extends Page implements HasForms
     public array $purchaseQuote = [];
 
     #[\Livewire\Attributes\Locked]
+    public bool $quoteChanged = false;
+
+    #[\Livewire\Attributes\Locked]
     public int $quotedQuantity = 0;
 
     public function mount()
@@ -181,7 +184,7 @@ class BuyBatchService extends Page implements HasForms
 
         $authenticatedUser = auth()->user();
 
-        DB::transaction(function () use ($authenticatedUser, $rows): void {
+        $updatedQuote = DB::transaction(function () use ($authenticatedUser, $rows): ?array {
             $service = Service::query()->lockForUpdate()->findOrFail($this->service->id);
 
             if (! $service->isAvailable()) {
@@ -196,11 +199,7 @@ class BuyBatchService extends Page implements HasForms
 
             $quote = $this->quoteFor($service, $user);
             if ($this->purchaseQuote != $quote || $this->quotedQuantity !== count($rows)) {
-                $this->purchaseQuote = $quote;
-                $this->quotedQuantity = count($rows);
-                throw ValidationException::withMessages([
-                    'data.requests' => 'El importe cambió. Revisa el costo actualizado y confirma nuevamente.',
-                ]);
+                return $quote;
             }
             $totalCost = round($quote['price'] * count($rows), 2);
             $snapshot = [
@@ -235,7 +234,18 @@ class BuyBatchService extends Page implements HasForms
                 ->all();
 
             Bus::batch($jobs)->allowFailures()->dispatch();
+
+            return null;
         });
+
+        if ($updatedQuote !== null) {
+            $this->purchaseQuote = $updatedQuote;
+            $this->quotedQuantity = count($rows);
+            $this->quoteChanged = true;
+            $this->addError('data.requests', 'El importe cambió. Revisa el precio actualizado y confirma nuevamente.');
+
+            return;
+        }
 
         Notification::make()
             ->success()

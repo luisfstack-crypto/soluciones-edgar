@@ -27,6 +27,11 @@
     </div>
 
     <form wire:submit="submit" class="space-y-6 {{ ! $service->isAvailable() ? 'pointer-events-none opacity-50' : '' }}">
+        @if ($this->quoteChanged)
+            <p role="status" class="rounded-lg border border-warning-300 bg-warning-50 p-4 text-sm font-medium text-warning-800 dark:border-warning-700 dark:bg-gray-900 dark:text-warning-200">
+                El importe cambió. Revisa el precio actualizado y confirma nuevamente.
+            </p>
+        @endif
         {{ $this->form }}
 
         <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-900">
@@ -37,7 +42,7 @@
                     <dd class="mt-1 text-lg font-semibold font-mono tabular-nums text-right text-gray-950 dark:text-white">{{ $totalItems }}</dd>
                 </div>
                 <div class="text-right">
-                    <dt class="text-sm text-gray-500 dark:text-gray-400">Costo total</dt>
+                    <dt class="text-sm text-gray-500 dark:text-gray-400">Tu precio total</dt>
                     <dd class="mt-1 text-lg font-semibold font-mono tabular-nums text-right text-gray-950 dark:text-white">{{ \Illuminate\Support\Number::currency($totalCost, 'MXN', 'es_MX') }} MXN</dd>
                     <p class="text-sm text-right"><span class="font-mono tabular-nums">{{ \Illuminate\Support\Number::currency($servicePrice, 'MXN', 'es_MX') }} MXN</span> por solicitud</p>
                     @if ($quote['special'])

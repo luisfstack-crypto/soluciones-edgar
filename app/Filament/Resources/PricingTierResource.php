@@ -42,6 +42,9 @@ class PricingTierResource extends Resource
             Tables\Columns\IconColumn::make('is_active')->label('Activo')->boolean(),
         ])->actions([
             Tables\Actions\EditAction::make(),
+            Tables\Actions\Action::make('preview')->label('Vista previa como cliente')->icon('heroicon-o-eye')
+                ->visible(fn (PricingTier $record) => $record->is_active && auth()->user()?->is_admin)
+                ->url(fn (PricingTier $record) => static::getUrl('preview', ['record' => $record])),
             Tables\Actions\Action::make('prices')->label('Matriz de precios')->icon('heroicon-o-table-cells')
                 ->visible(fn (PricingTier $record) => ! $record->is_default)
                 ->url(fn (PricingTier $record) => static::getUrl('prices', ['record' => $record])),
@@ -53,6 +56,7 @@ class PricingTierResource extends Resource
         return [
             'index' => Pages\ManagePricingTiers::route('/'),
             'prices' => Pages\EditTierPrices::route('/{record}/prices'),
+            'preview' => Pages\PreviewTierPrices::route('/{record}/preview'),
         ];
     }
 }

@@ -7,6 +7,7 @@ use App\Models\PricingTier;
 use App\Models\Service;
 use App\Services\PricingService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Illuminate\Support\Facades\DB;
@@ -67,14 +68,28 @@ class EditTierPrices extends Page
     {
         return [
             Action::make('prefill')->label('Prellenar precios')->requiresConfirmation()
-                ->modalDescription('Se sustituirán los precios manuales de toda la matriz con el descuento base, redondeados a pesos enteros.')
-                ->action(function (): void {
+                ->modalDescription('Se completarán los precios faltantes con el descuento base, redondeados a pesos enteros.')
+                ->form([
+                    Toggle::make('overwrite_existing')->label('Sobrescribir precios ya configurados')->default(false),
+                ])
+                ->action(function (array $data): void {
                     $tier = PricingTier::findOrFail($this->tierId);
                     $pricing = app(PricingService::class);
-                    $this->prices = Service::all()->mapWithKeys(fn (Service $service) => [
-                        $service->id => $pricing->prefill($service->price, $tier->base_discount_pct),
-                    ])->all();
-                    $this->confirmed = false;
+                    $savedPrices = $tier->prices()->pluck('price', 'service_id')->all();
+                    foreach (Service::all() as $service) {
+                        if (! ($data['overwrite_existing'] ?? false)) {
+                            $current = $this->prices[$service->id] ?? null;
+                            if (filled($current)) {
+                                continue;
+                            }
+                            if (isset($savedPrices[$service->id])) {
+                                $this->prices[$service->id] = $savedPrices[$service->id];
+                                continue;
+                            }
+                        }
+                        $this->prices[$service->id] = $pricing->prefill($service->price, $tier->base_discount_pct);
+                    }
+                    $this->updatedPrices();
                 }),
         ];
     }

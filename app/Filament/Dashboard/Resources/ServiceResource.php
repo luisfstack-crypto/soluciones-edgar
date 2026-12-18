@@ -31,7 +31,7 @@ class ServiceResource extends Resource
     {
         return $form->schema([
             Forms\Components\TextInput::make('suggested_price')
-                ->label('Precio sugerido de venta')
+                ->label('Venta al público')
                 ->numeric()
                 ->prefix('$')
                 ->disabled(),
@@ -64,6 +64,12 @@ class ServiceResource extends Resource
                         ViewColumn::make('price')
                             ->getStateUsing(fn (Service $record) => app(\App\Services\PricingService::class)->quote($record, auth()->user())['price'])
                             ->view('filament.columns.price-reveal'),
+
+                        Tables\Columns\TextColumn::make('suggested_price')
+                            ->label('Venta al público')
+                            ->formatStateUsing(fn ($state) => 'Venta al público: '.\Illuminate\Support\Number::currency((float) $state, 'MXN', 'es_MX').' MXN')
+                            ->extraAttributes(['class' => 'font-mono tabular-nums text-right'])
+                            ->color('gray'),
 
                         Tables\Columns\TextColumn::make('processing_time')
                             ->icon('heroicon-m-clock')

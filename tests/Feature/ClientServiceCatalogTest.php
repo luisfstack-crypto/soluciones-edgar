@@ -230,4 +230,169 @@ class ClientServiceCatalogTest extends TestCase
         $response->assertSee('Servicio normal');
         $response->assertDontSee('En mantenimiento');
     }
+
+    private function createPricingFixtures(): array
+    {
+        Schema::table('users', function (Blueprint $table): void {
+            $table->unsignedBigInteger('pricing_tier_id')->nullable();
+        });
+        Schema::table('services', function (Blueprint $table): void {
+            $table->decimal('cost', 10, 2)->default(0);
+        });
+        Schema::create('pricing_tiers', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->decimal('base_discount_pct', 5, 2)->default(0);
+            $table->boolean('is_default')->default(false);
+            $table->boolean('is_active')->default(true);
+            $table->integer('sort_order')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('service_tier_prices', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('service_id');
+            $table->unsignedBigInteger('pricing_tier_id');
+            $table->decimal('price', 10, 2);
+            $table->unique(['service_id', 'pricing_tier_id']);
+            $table->timestamps();
+        });
+        Schema::create('orders', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('service_id');
+            $table->string('idempotency_key')->nullable();
+            $table->string('status');
+            $table->json('input_data')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('transactions', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->string('type');
+            $table->decimal('amount', 10, 2);
+            $table->timestamps();
+        });
+
+        $tiers = [];
+        foreach (['Público' => 0, 'Revendedor' => 20, 'Mayorista' => 35, 'Personalizado' => 10] as $name => $discount) {
+            $tiers[$name] = \App\Models\PricingTier::create([
+                'name' => $name, 'base_discount_pct' => $discount, 'is_default' => $name === 'Público',
+            ]);
+        }
+        $service = Service::create([
+            'name' => 'Localizar NSS', 'code' => 'localizar-nss', 'price' => 100,
+            'suggested_price' => 140, 'cost' => 41.23,
+        ]);
+        foreach (['Revendedor' => 77, 'Mayorista' => 65, 'Personalizado' => 91] as $name => $price) {
+            $service->tierPrices()->create(['pricing_tier_id' => $tiers[$name]->id, 'price' => $price]);
+        }
+
+        return [$tiers, $service];
+    }
+
+    private function createPricingUser(bool $admin = false, ?int $tierId = null): User
+    {
+        return User::create([
+            'name' => 'Test user', 'email' => ($admin ? 'admin' : 'client').'@example.test',
+            'email_verified_at' => now(), 'password' => 'password', 'balance' => 200,
+            'is_admin' => $admin, 'pricing_tier_id' => $tierId,
+        ]);
+    }
+
+    public function test_targeted_pricing_catalog_and_purchase_show_customer_prices(): void
+    {
+        [$tiers, $service] = $this->createPricingFixtures();
+        $client = $this->createPricingUser(tierId: $tiers['Revendedor']->id);
+        foreach (['/app/services', '/app/buy-service?service='.$service->id] as $url) {
+            $this->actingAs($client)->get($url)->assertOk()
+                ->assertSee('Tu precio')->assertSee('77.00 MXN')
+                ->assertSee('Venta al público')->assertSee('140.00 MXN')
+                ->assertSee('Precio especial')->assertDontSee('41.23')
+                ->assertDontSee('Costo DocMX')->assertDontSee('Revendedor')->assertDontSee('Mayorista');
+        }
+    }
+
+    public function test_targeted_pricing_prefill_defaults_to_missing_prices_and_can_overwrite(): void
+    {
+        [$tiers, $service] = $this->createPricingFixtures();
+        $tier = $tiers['Revendedor'];
+        $missing = Service::create(['name' => 'Missing', 'price' => 100]);
+        $zero = Service::create(['name' => 'Zero', 'price' => 100]);
+        $zero->tierPrices()->create(['pricing_tier_id' => $tier->id, 'price' => 0]);
+        $this->actingAs($this->createPricingUser(admin: true));
+        \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('admin'));
+        $page = \Livewire\Livewire::test(\App\Filament\Resources\PricingTierResource\Pages\EditTierPrices::class, ['record' => $tier->id]);
+        $page->callAction('prefill')
+            ->assertSet('prices.'.$service->id, '77.00')
+            ->assertSet('prices.'.$missing->id, 80.0)
+            ->assertSet('prices.'.$zero->id, '0.00');
+        $this->assertFalse($tier->prices()->where('service_id', $missing->id)->exists());
+        $page->call('save')->assertHasNoErrors();
+        $this->assertEquals(77, $tier->prices()->where('service_id', $service->id)->value('price'));
+        $this->assertEquals(0, $tier->prices()->where('service_id', $zero->id)->value('price'));
+        $this->assertEquals(80, $tier->prices()->where('service_id', $missing->id)->value('price'));
+        $page->callAction('prefill', data: ['overwrite_existing' => true])
+            ->assertSet('prices.'.$service->id, 80.0)
+            ->assertSet('prices.'.$zero->id, 80.0);
+        $this->assertEquals(77, $tier->prices()->where('service_id', $service->id)->value('price'));
+        $this->assertEquals(0, $tier->prices()->where('service_id', $zero->id)->value('price'));
+        $page->call('save')->assertHasNoErrors();
+        $this->assertEquals(80, $tier->prices()->where('service_id', $service->id)->value('price'));
+        $this->assertEquals(80, $tier->prices()->where('service_id', $zero->id)->value('price'));
+    }
+
+    public function test_targeted_pricing_admin_preview_is_read_only_for_all_active_tiers(): void
+    {
+        [$tiers, $service] = $this->createPricingFixtures();
+        $admin = $this->createPricingUser(admin: true, tierId: $tiers['Público']->id);
+        $this->actingAs($admin)->get('/app/services')->assertOk()->assertSee('Estás viendo los precios de tu propia cuenta.');
+        foreach (['Público' => 100, 'Revendedor' => 77, 'Mayorista' => 65, 'Personalizado' => 91] as $name => $price) {
+            $url = '/admin/pricing-tiers/'.$tiers[$name]->id.'/preview';
+            $response = $this->get($url)->assertOk()
+                ->assertSee('Tu precio')->assertSee(number_format($price, 2).' MXN')
+                ->assertSee('Venta al público')->assertSee('140.00 MXN')
+                ->assertDontSee('Costo DocMX')->assertDontSee('41.23')->assertDontSee('Pagar y Contratar');
+            if ($name === 'Público') {
+                $response->assertDontSee('Precio especial');
+            } else {
+                $response->assertSee('Precio especial');
+            }
+            $this->assertAuthenticatedAs($admin);
+            $this->assertEquals($tiers['Público']->id, $admin->fresh()->pricing_tier_id);
+            $this->assertEquals(200, $admin->fresh()->balance);
+        }
+        $this->assertEquals(0, DB::table('orders')->count());
+        $this->assertEquals(3, $service->tierPrices()->count());
+        foreach (['Revendedor' => 77, 'Mayorista' => 65, 'Personalizado' => 91] as $name => $price) {
+            $this->assertEquals($price, $service->tierPrices()->where('pricing_tier_id', $tiers[$name]->id)->value('price'));
+        }
+        $tiers['Personalizado']->update(['is_active' => false]);
+        $this->get('/admin/pricing-tiers/'.$tiers['Personalizado']->id.'/preview')->assertNotFound();
+        $client = $this->createPricingUser();
+        $this->actingAs($client)->get('/admin/pricing-tiers/'.$tiers['Público']->id.'/preview')->assertForbidden();
+    }
+
+    public function test_targeted_pricing_open_purchase_tabs_refresh_quotes_without_charging(): void
+    {
+        [$tiers, $service] = $this->createPricingFixtures();
+        $client = $this->createPricingUser(tierId: $tiers['Público']->id);
+        $this->actingAs($client);
+        \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('dashboard'));
+        $single = \Livewire\Livewire::withQueryParams(['service' => $service->id])
+            ->test(\App\Filament\Dashboard\Pages\BuyService::class)
+            ->fillForm(['input_data' => ['curp' => 'ABCD010101HYNAAA01']]);
+        $batch = \Livewire\Livewire::withQueryParams(['service' => $service->code])
+            ->test(\App\Filament\Dashboard\Pages\BuyBatchService::class);
+        $requestKey = array_key_first($batch->get('data.requests'));
+        $batch->set('data.requests.'.$requestKey.'.curp', 'ABCD010101HYNAAA01');
+        $client->update(['pricing_tier_id' => $tiers['Revendedor']->id]);
+        $single->call('submit')->assertSet('purchaseQuote.price', 77.0)
+            ->assertSee('77.00 MXN')->assertSee('El precio cambió. Revisa el precio actualizado y confirma nuevamente.');
+        $batch->call('submit')->assertSet('purchaseQuote.price', 77.0)
+            ->assertSee('77.00 MXN')->assertSee('El importe cambió. Revisa el precio actualizado y confirma nuevamente.');
+        $this->assertEquals(200, $client->fresh()->balance);
+        $this->assertEquals(0, DB::table('orders')->count());
+        $this->assertEquals(0, DB::table('transactions')->count());
+    }
+
 }

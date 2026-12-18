@@ -104,6 +104,7 @@ class ServiceResource extends Resource
                     ]),
 
                 Forms\Components\Section::make('Precios por nivel de tarifa')
+                    ->description('Si dejas un precio vacío, se elimina la tarifa personalizada y se aplica el precio público del servicio.')
                     ->visible(fn (?Service $record): bool => $record !== null)
                     ->schema(fn (): array => Pages\EditService::tierPriceFields()),
 
