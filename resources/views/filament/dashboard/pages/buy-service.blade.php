@@ -48,7 +48,8 @@
                              {{ \Illuminate\Support\Number::currency($projectedBalance, 'MXN', 'es_MX') }} MXN
                          </span>
                          @if($projectedBalance < 0)
-                             <span class="inline-flex items-center rounded-md bg-danger-50 px-2 py-0.5 text-xs font-semibold text-danger-700 ring-1 ring-inset ring-danger-600/20 dark:bg-danger-950/40 dark:text-danger-400 dark:ring-danger-500/30">
+                             <span class="inline-flex items-center gap-1.5 rounded-md bg-danger-50 px-2 py-0.5 text-[13px] font-semibold text-danger-700 ring-1 ring-inset ring-danger-600/20 dark:bg-danger-950/40 dark:text-danger-400 dark:ring-danger-500/30">
+                                 <x-heroicon-m-exclamation-triangle class="h-4 w-4 shrink-0" aria-hidden="true" />
                                  Fondos insuficientes
                              </span>
                          @endif

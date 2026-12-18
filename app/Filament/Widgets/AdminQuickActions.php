@@ -17,7 +17,7 @@ class AdminQuickActions extends BaseWidget
                 ->descriptionIcon('heroicon-m-adjustments-horizontal')
                 ->color('primary')
                 ->extraAttributes([
-                    'class' => 'cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-all shadow-sm border-l-4 border-primary-500',
+                    'class' => 'cursor-pointer [@media(hover:hover)]:hover:bg-gray-50 dark:[@media(hover:hover)]:hover:bg-white/5 transition-colors duration-200 motion-reduce:transition-none shadow-sm border-l-4 border-primary-500',
                     'onclick' => "window.location.href='/admin/services'",
                 ]),
 
@@ -26,7 +26,7 @@ class AdminQuickActions extends BaseWidget
                 ->descriptionIcon('heroicon-m-plus-circle')
                 ->color('success')
                 ->extraAttributes([
-                    'class' => 'cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-all shadow-sm border-l-4 border-success-500',
+                    'class' => 'cursor-pointer [@media(hover:hover)]:hover:bg-gray-50 dark:[@media(hover:hover)]:hover:bg-white/5 transition-colors duration-200 motion-reduce:transition-none shadow-sm border-l-4 border-success-500',
                     'onclick' => "window.location.href='/admin/services/create'",
                 ]),
         ];

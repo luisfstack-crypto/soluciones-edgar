@@ -10,7 +10,7 @@
 
             <a href="https://wa.me/5219990000000"
                target="_blank"
-               class="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-success-700 px-6 py-3 text-sm font-semibold text-white hover:bg-success-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-success-700 dark:focus-visible:outline-success-400">
+               class="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-success-700 px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 motion-reduce:transition-none [@media(hover:hover)]:hover:bg-success-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-success-700 dark:focus-visible:outline-success-400">
                 Iniciar conversación
             </a>
 

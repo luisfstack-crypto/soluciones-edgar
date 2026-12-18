@@ -26,7 +26,7 @@ class StatsOverview extends BaseWidget
                     ->chart([7, 2, 10, 3, 15, 4, 18])
                     ->color('primary')
                     ->extraAttributes([
-                        'class' => 'cursor-pointer hover:shadow-lg transition-transform hover:-translate-y-1',
+                        'class' => 'cursor-pointer [transition-property:transform,box-shadow] duration-200 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                     ]),
 
                 Stat::make('Ingresos por Aprobar', '$' . number_format($pendingAmount, 2))
@@ -35,7 +35,7 @@ class StatsOverview extends BaseWidget
                     ->chart([15, 12, 18, 10, 15, 20, 25])
                     ->color('warning')
                     ->extraAttributes([
-                        'class' => 'cursor-pointer hover:shadow-lg transition-transform hover:-translate-y-1',
+                        'class' => 'cursor-pointer [transition-property:transform,box-shadow] duration-200 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                     ]),
 
                 Stat::make('Pedidos Pendientes', Order::where('status', 'pending')->count())
@@ -44,7 +44,7 @@ class StatsOverview extends BaseWidget
                     ->chart([1, 5, 2, 8, 4, 10, 6])
                     ->color('danger')
                     ->extraAttributes([
-                        'class' => 'cursor-pointer hover:shadow-lg transition-transform hover:-translate-y-1 animate-pulse',
+                        'class' => 'cursor-pointer [transition-property:transform,box-shadow] duration-200 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none motion-safe:animate-pulse',
                     ]),
 
                 Stat::make('Clientes Activos', \App\Models\User::where('is_admin', false)->count())
@@ -53,7 +53,7 @@ class StatsOverview extends BaseWidget
                     ->chart([3, 7, 5, 12, 8, 15, 10])
                     ->color('success')
                     ->extraAttributes([
-                        'class' => 'cursor-pointer hover:shadow-lg transition-transform hover:-translate-y-1',
+                        'class' => 'cursor-pointer [transition-property:transform,box-shadow] duration-200 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                     ]),
             ];
         }
@@ -64,21 +64,21 @@ class StatsOverview extends BaseWidget
                 ->descriptionIcon('heroicon-m-currency-dollar')
                 ->color('success')
                 ->extraAttributes([
-                    'class' => 'transform transition-all hover:scale-105',
+                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                 ]),
 
             Stat::make('Mis Pedidos', $user->orders()->count())
                 ->description('Historial total')
                 ->color('primary')
                 ->extraAttributes([
-                    'class' => 'transform transition-all hover:scale-105',
+                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                 ]),
 
             Stat::make('En Proceso', $user->orders()->whereIn('status', ['pending', 'processing'])->count())
                 ->description('Pedidos activos')
                 ->color('warning')
                 ->extraAttributes([
-                    'class' => 'transform transition-all hover:scale-105',
+                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                 ]),
         ];
     }

@@ -59,12 +59,12 @@
                     @endphp
                     <div
                         x-show="activeIndex === {{ $index }}"
-                        x-transition:enter="transition duration-300 ease-out"
-                        x-transition:enter-start="translate-y-1 opacity-0"
-                        x-transition:enter-end="translate-y-0 opacity-100"
-                        x-transition:leave="transition duration-200 ease-in"
-                        x-transition:leave-start="translate-y-0 opacity-100"
-                        x-transition:leave-end="-translate-y-1 opacity-0"
+                        x-transition:enter="[transition-property:opacity,transform] duration-200 ease-out motion-reduce:transition-none"
+                        x-transition:enter-start="translate-y-1 opacity-0 motion-reduce:transform-none"
+                        x-transition:enter-end="translate-y-0 opacity-100 motion-reduce:transform-none"
+                        x-transition:leave="[transition-property:opacity,transform] duration-200 ease-in motion-reduce:transition-none"
+                        x-transition:leave-start="translate-y-0 opacity-100 motion-reduce:transform-none"
+                        x-transition:leave-end="-translate-y-1 opacity-0 motion-reduce:transform-none"
                         class="absolute inset-0 flex min-w-0 items-center gap-2 sm:gap-3"
                     >
                         <svg class="h-5 w-5 shrink-0 {{ $iconColor }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -87,7 +87,7 @@
                     <button
                         type="button"
                         x-on:click="previousAnnouncement()"
-                        class="rounded p-1 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-white/10 dark:hover:text-white"
+                        class="inline-flex min-h-10 min-w-10 items-center justify-center rounded text-gray-500 transition-colors duration-150 motion-reduce:transition-none [@media(hover:hover)]:hover:bg-gray-100 [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:bg-white/10 dark:[@media(hover:hover)]:hover:text-white"
                         aria-label="Anuncio anterior"
                     >
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -98,7 +98,7 @@
                     <button
                         type="button"
                         x-on:click="nextAnnouncement()"
-                        class="rounded p-1 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-white/10 dark:hover:text-white"
+                        class="inline-flex min-h-10 min-w-10 items-center justify-center rounded text-gray-500 transition-colors duration-150 motion-reduce:transition-none [@media(hover:hover)]:hover:bg-gray-100 [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:bg-white/10 dark:[@media(hover:hover)]:hover:text-white"
                         aria-label="Siguiente anuncio"
                     >
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -111,7 +111,7 @@
             <button
                 type="button"
                 x-on:click="openModal = true"
-                class="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-primary-600 transition hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-400/10 sm:text-sm"
+                class="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md px-2 text-[13px] font-semibold text-primary-700 transition-colors duration-150 motion-reduce:transition-none [@media(hover:hover)]:hover:bg-primary-50 dark:text-primary-400 dark:[@media(hover:hover)]:hover:bg-primary-400/10 sm:text-sm"
             >
                 Ver todos ({{ $announcements->count() }})
             </button>
@@ -120,10 +120,10 @@
         <div
             x-cloak
             x-show="openModal"
-            x-transition:enter="transition duration-200 ease-out"
+            x-transition:enter="transition-opacity duration-200 ease-out motion-reduce:transition-none"
             x-transition:enter-start="opacity-0"
             x-transition:enter-end="opacity-100"
-            x-transition:leave="transition duration-150 ease-in"
+            x-transition:leave="transition-opacity duration-150 ease-in motion-reduce:transition-none"
             x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0"
             class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-6"
@@ -134,12 +134,12 @@
         >
             <section
                 x-show="openModal"
-                x-transition:enter="transition duration-200 ease-out"
-                x-transition:enter-start="translate-y-3 scale-95 opacity-0"
-                x-transition:enter-end="translate-y-0 scale-100 opacity-100"
-                x-transition:leave="transition duration-150 ease-in"
-                x-transition:leave-start="translate-y-0 scale-100 opacity-100"
-                x-transition:leave-end="translate-y-3 scale-95 opacity-0"
+                x-transition:enter="[transition-property:opacity,transform] duration-200 ease-out motion-reduce:transition-none"
+                x-transition:enter-start="translate-y-3 scale-95 opacity-0 motion-reduce:transform-none"
+                x-transition:enter-end="translate-y-0 scale-100 opacity-100 motion-reduce:transform-none"
+                x-transition:leave="[transition-property:opacity,transform] duration-150 ease-in motion-reduce:transition-none"
+                x-transition:leave-start="translate-y-0 scale-100 opacity-100 motion-reduce:transform-none"
+                x-transition:leave-end="translate-y-3 scale-95 opacity-0 motion-reduce:transform-none"
                 class="w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-gray-950/10 dark:bg-gray-900 dark:ring-white/10"
             >
                 <header class="flex items-start justify-between gap-4 border-b border-gray-200 p-5 dark:border-white/10 sm:p-6">
@@ -157,7 +157,7 @@
                     <button
                         type="button"
                         x-on:click="closeModal()"
-                        class="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-white/10 dark:hover:text-white"
+                        class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-gray-500 transition-colors duration-150 motion-reduce:transition-none [@media(hover:hover)]:hover:bg-gray-100 [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:bg-white/10 dark:[@media(hover:hover)]:hover:text-white"
                         aria-label="Cerrar anuncios"
                     >
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -195,7 +195,7 @@
                     <button
                         type="button"
                         x-on:click="closeModal()"
-                        class="w-full rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+                        class="w-full min-h-12 rounded-lg bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors duration-150 motion-reduce:transition-none [@media(hover:hover)]:hover:bg-primary-800 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
                     >
                         Entendido
                     </button>

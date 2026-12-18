@@ -33,7 +33,7 @@ class UserStatsOverview extends BaseWidget
                 ->descriptionIcon($isAdmin ? 'heroicon-m-shield-check' : 'heroicon-m-banknotes')
                 ->color($isAdmin ? 'primary' : 'success')
                 ->extraAttributes([
-                    'class' => 'transform transition-all hover:scale-105 duration-300',
+                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                 ]),
 
             Stat::make('Trámites en Curso', 
@@ -45,7 +45,7 @@ class UserStatsOverview extends BaseWidget
                 ->chart([2, 4, 3, 5, 4, 6, 2])
                 ->color('warning')
                 ->extraAttributes([
-                    'class' => 'transform transition-all hover:scale-105 duration-300',
+                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                 ]),
 
             Stat::make('Total Pedidos', $user->orders()->count())
@@ -54,7 +54,7 @@ class UserStatsOverview extends BaseWidget
                 ->chart([5, 10, 8, 12, 7, 15, 10])
                 ->color('primary')
                 ->extraAttributes([
-                    'class' => 'transform transition-all hover:scale-105 duration-300',
+                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                 ]),
 
             Stat::make('Inversión Total', new HtmlString(
@@ -65,7 +65,7 @@ class UserStatsOverview extends BaseWidget
                 ->chart([50, 150, 200, 450, 300, 600, 800])
                 ->color('info')
                 ->extraAttributes([
-                    'class' => 'transform transition-all hover:scale-105 duration-300',
+                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
                 ]),
         ];
     }
