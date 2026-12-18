@@ -94,7 +94,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 19-7-7 7-7" />
                         </svg>
                     </button>
-                    <span class="hidden text-xs tabular-nums text-gray-500 sm:inline" x-text="`${activeIndex + 1}/{{ $announcements->count() }}`"></span>
+                    <span class="hidden text-xs tabular-nums text-gray-600 dark:text-gray-300 sm:inline" x-text="`${activeIndex + 1}/{{ $announcements->count() }}`"></span>
                     <button
                         type="button"
                         x-on:click="nextAnnouncement()"

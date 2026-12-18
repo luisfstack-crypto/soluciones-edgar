@@ -8,7 +8,7 @@ Route::get('/', function () {
     if (auth()->check()) {
         return auth()->user()->is_admin ? redirect('/admin') : redirect('/app');
     }
-    return redirect('/app/login');
+    return view('welcome');
 });
 
 Route::get('/login', function () {
