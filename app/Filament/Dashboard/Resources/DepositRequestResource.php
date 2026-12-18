@@ -108,7 +108,10 @@ class DepositRequestResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
-                    ->money('MXN'),
+                    ->money('MXN', locale: 'es_MX')
+                    ->fontFamily('mono')
+                    ->alignEnd()
+                    ->extraAttributes(['class' => 'tabular-nums']),
                 Tables\Columns\TextColumn::make('bank_name')
                     ->label('Banco Emisor'),
                 Tables\Columns\TextColumn::make('tracking_key')

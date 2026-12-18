@@ -12,9 +12,9 @@
 
                  <div class="p-6">
                      <h2 class="text-xl font-bold mb-2 text-gray-900 dark:text-white">{{ $service->name }}</h2>
-                     <div class="mb-4">
-                         <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-lg font-bold text-green-700 ring-1 ring-inset ring-green-600/20">
-                             ${{ number_format($quote['price'], 2) }} MXN
+                     <div class="mb-4 flex flex-wrap items-center justify-end gap-2">
+                         <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-lg font-bold font-mono tabular-nums text-right text-green-700 ring-1 ring-inset ring-green-600/20 dark:bg-green-900/30 dark:text-green-300">
+                             {{ \Illuminate\Support\Number::currency($quote['price'], 'MXN', 'es_MX') }} MXN
                          </span>
                          @if($quote['special'])
                              <x-filament::badge color="gray">Precio especial</x-filament::badge>
@@ -37,12 +37,15 @@
              <!-- Balance Card -->
              <div class="p-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 ring-1 ring-gray-950/5 dark:ring-white/10">
                  <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Tu Saldo Disponible</h3>
-                 <p class="text-2xl font-bold text-gray-900 dark:text-white">${{ number_format($userBalance, 2) }} MXN</p>
+                 <p class="text-2xl font-bold font-mono tabular-nums text-right text-gray-900 dark:text-white">{{ \Illuminate\Support\Number::currency($userBalance, 'MXN', 'es_MX') }} MXN</p>
                  
                  <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700/60">
                      <div class="flex items-center justify-between flex-wrap gap-2">
                          <span class="text-sm font-medium {{ $projectedBalance < 0 ? 'text-danger-600 dark:text-danger-400 font-semibold' : 'text-gray-600 dark:text-gray-400' }}">
-                             Saldo después de la compra: ${{ number_format($projectedBalance, 2) }} MXN
+                             Saldo después de la compra
+                         </span>
+                         <span class="ml-auto text-right font-mono tabular-nums text-sm font-semibold {{ $projectedBalance < 0 ? 'text-danger-600 dark:text-danger-400' : 'text-gray-900 dark:text-white' }}">
+                             {{ \Illuminate\Support\Number::currency($projectedBalance, 'MXN', 'es_MX') }} MXN
                          </span>
                          @if($projectedBalance < 0)
                              <span class="inline-flex items-center rounded-md bg-danger-50 px-2 py-0.5 text-xs font-semibold text-danger-700 ring-1 ring-inset ring-danger-600/20 dark:bg-danger-950/40 dark:text-danger-400 dark:ring-danger-500/30">

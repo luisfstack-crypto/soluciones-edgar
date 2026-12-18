@@ -71,7 +71,10 @@ class TransactionResource extends Resource
                     ->limit(50),
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
-                    ->money('MXN')
+                    ->money('MXN', locale: 'es_MX')
+                    ->fontFamily('mono')
+                    ->alignEnd()
+                    ->extraAttributes(['class' => 'tabular-nums'])
                     ->color(fn ($record) => $record->type === 'purchase' ? 'danger' : 'success')
                     ->weight('bold'),
             ])

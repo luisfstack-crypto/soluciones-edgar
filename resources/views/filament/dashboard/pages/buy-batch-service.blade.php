@@ -34,20 +34,20 @@
             <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                     <dt class="text-sm text-gray-500 dark:text-gray-400">Total de solicitudes</dt>
-                    <dd class="mt-1 text-lg font-semibold text-gray-950 dark:text-white">{{ $totalItems }}</dd>
+                    <dd class="mt-1 text-lg font-semibold font-mono tabular-nums text-right text-gray-950 dark:text-white">{{ $totalItems }}</dd>
                 </div>
-                <div>
+                <div class="text-right">
                     <dt class="text-sm text-gray-500 dark:text-gray-400">Costo total</dt>
-                    <dd class="mt-1 text-lg font-semibold text-gray-950 dark:text-white">${{ number_format($totalCost, 2) }} MXN</dd>
-                    <p class="text-sm">${{ number_format($servicePrice, 2) }} MXN por solicitud</p>
+                    <dd class="mt-1 text-lg font-semibold font-mono tabular-nums text-right text-gray-950 dark:text-white">{{ \Illuminate\Support\Number::currency($totalCost, 'MXN', 'es_MX') }} MXN</dd>
+                    <p class="text-sm text-right"><span class="font-mono tabular-nums">{{ \Illuminate\Support\Number::currency($servicePrice, 'MXN', 'es_MX') }} MXN</span> por solicitud</p>
                     @if ($quote['special'])
                         <x-filament::badge color="gray">Precio especial</x-filament::badge>
                     @endif
                 </div>
-                <div>
+                <div class="text-right">
                     <dt class="text-sm text-gray-500 dark:text-gray-400">Saldo proyectado</dt>
-                    <dd class="mt-1 text-lg font-semibold {{ $projectedBalance < 0 ? 'text-danger-600 dark:text-danger-400' : 'text-gray-950 dark:text-white' }}">
-                        ${{ number_format($projectedBalance, 2) }} MXN
+                    <dd class="mt-1 text-lg font-semibold font-mono tabular-nums text-right {{ $projectedBalance < 0 ? 'text-danger-600 dark:text-danger-400' : 'text-gray-950 dark:text-white' }}">
+                        {{ \Illuminate\Support\Number::currency($projectedBalance, 'MXN', 'es_MX') }} MXN
                     </dd>
                     @if ($projectedBalance < 0)
                         <p class="mt-1 text-sm font-medium text-danger-600 dark:text-danger-400">Fondos insuficientes</p>

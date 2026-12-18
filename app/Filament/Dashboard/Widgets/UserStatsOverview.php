@@ -4,6 +4,8 @@ namespace App\Filament\Dashboard\Widgets;
 
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Number;
 
 class UserStatsOverview extends BaseWidget
 {
@@ -13,11 +15,22 @@ class UserStatsOverview extends BaseWidget
 
         $isAdmin = $user->is_admin;
 
+        $receivedBonus = $isAdmin ? 0 : $user->transactions()->where('type', 'bono_promocion')->sum('amount');
+        $balance = Number::currency((float) $user->balance, 'MXN', 'es_MX');
+        $bonus = Number::currency((float) $receivedBonus, 'MXN', 'es_MX');
+        $investment = Number::currency((float) $user->transactions()->where('type', 'purchase')->sum(\DB::raw('ABS(amount)')), 'MXN', 'es_MX');
+
         return [
-            Stat::make('Mi Saldo', $isAdmin ? 'Ilimitado' : '$' . number_format($user->balance, 2))
-                ->description($isAdmin ? 'Acceso Total Administrador' : 'Fondos disponibles para contratar')
+            Stat::make('Saldo disponible', $isAdmin ? 'Ilimitado' : new HtmlString(
+                '<span class="block break-words text-right font-mono text-2xl tabular-nums">' . e($balance) . '</span>'
+            ))
+                ->description($isAdmin ? 'Acceso total administrador' : ($receivedBonus > 0
+                    ? new HtmlString(
+                        '<span class="block text-gray-700 dark:text-gray-300">Bono promocional recibido (acumulado)</span>'
+                        . '<span class="block text-right font-mono font-semibold tabular-nums text-gray-950 dark:text-white">' . e($bonus) . '</span>'
+                    )
+                    : 'Fondos disponibles para contratar'))
                 ->descriptionIcon($isAdmin ? 'heroicon-m-shield-check' : 'heroicon-m-banknotes')
-                ->chart($isAdmin ? [10, 10, 10, 10, 10, 10, 10] : [10, 20, 15, 30, 25, 40, $user->balance])
                 ->color($isAdmin ? 'primary' : 'success')
                 ->extraAttributes([
                     'class' => 'transform transition-all hover:scale-105 duration-300',
@@ -44,7 +57,9 @@ class UserStatsOverview extends BaseWidget
                     'class' => 'transform transition-all hover:scale-105 duration-300',
                 ]),
 
-            Stat::make('Inversión Total', '$' . number_format($user->transactions()->where('type', 'purchase')->sum(\DB::raw('ABS(amount)')), 2))
+            Stat::make('Inversión Total', new HtmlString(
+                '<span class="block break-words text-right font-mono text-2xl tabular-nums">' . e($investment) . '</span>'
+            ))
                 ->description('Monto total invertido en servicios')
                 ->descriptionIcon('heroicon-m-chart-bar')
                 ->chart([50, 150, 200, 450, 300, 600, 800])

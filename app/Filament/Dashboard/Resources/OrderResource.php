@@ -102,7 +102,10 @@ class OrderResource extends Resource
 
                         TextEntry::make('price_at_purchase')
                             ->label('PRECIO')
-                            ->money('MXN'),
+                            ->money('MXN', locale: 'es_MX')
+                            ->fontFamily('mono')
+                            ->alignEnd()
+                            ->extraAttributes(['class' => 'tabular-nums']),
 
                         TextEntry::make('created_at')
                             ->label('FECHA DE PEDIDO')
@@ -185,7 +188,10 @@ class OrderResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('price_at_purchase')
                     ->label('Costo')
-                    ->money('MXN'),
+                    ->money('MXN', locale: 'es_MX')
+                    ->fontFamily('mono')
+                    ->alignEnd()
+                    ->extraAttributes(['class' => 'tabular-nums']),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Estado')
                     ->badge()
