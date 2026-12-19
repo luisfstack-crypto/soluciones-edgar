@@ -87,7 +87,7 @@
         @endif
         <div class="se-surface flex flex-col items-start justify-between gap-3 md:flex-row md:items-center">
             <p class="text-sm text-gray-600 dark:text-gray-400">Los cambios se aplican al guardar los precios del nivel.</p>
-            <x-filament::button type="submit" class="min-h-12 w-full md:w-auto" wire:loading.attr="disabled" wire:target="save">
+            <x-filament::button type="submit" class="se-primary-submit min-h-12 w-full md:w-auto" wire:loading.attr="disabled" wire:target="save">
             <span wire:loading.remove wire:target="save">Guardar precios</span>
             <span wire:loading wire:target="save">Guardando...</span>
         </x-filament::button>

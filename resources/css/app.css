@@ -216,3 +216,4 @@
 .fi-body .fi-tabs { max-width: 100%; overflow-x: auto; }
 
 .fi-body .fi-header > div:last-child:not(:has(*)) { display: none; }
+.fi-body .fi-btn.se-primary-submit, .fi-body .fi-ta-content-grid .fi-btn.fi-color-primary { min-height: 48px; }

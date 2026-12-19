@@ -48,7 +48,7 @@
             <span>Fondos insuficientes. Solicita una recarga para continuar.</span>
         </div>
     @endif
-    <x-filament::button type="submit" class="mt-5 min-h-12 w-full" :disabled="$purchaseDisabled" wire:loading.attr="disabled" wire:target="submit">
+    <x-filament::button type="submit" class="se-primary-submit mt-5 min-h-12 w-full" :disabled="$purchaseDisabled" wire:loading.attr="disabled" wire:target="submit">
         <span wire:loading.remove wire:target="submit">{{ $submitLabel }}</span>
         <span wire:loading wire:target="submit">Procesando...</span>
     </x-filament::button>
