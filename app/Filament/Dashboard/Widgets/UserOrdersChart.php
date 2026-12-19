@@ -7,7 +7,7 @@ use Filament\Widgets\ChartWidget;
 
 class UserOrdersChart extends ChartWidget
 {
-    protected static ?string $heading = 'Mis Pedidos';
+    protected static ?string $heading = 'Mis pedidos de los últimos 7 días';
     protected static ?int $sort = 2;
     protected int | string | array $columnSpan = 6;
 
@@ -28,7 +28,7 @@ class UserOrdersChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Mis Pedidos',
+                    'label' => 'Pedidos',
                     'data' => $counts,
                     'borderColor' => '#0ea5e9',
                     'backgroundColor' => 'rgba(14, 165, 233, 0.1)',
@@ -38,6 +38,11 @@ class UserOrdersChart extends ChartWidget
             ],
             'labels' => $labels,
         ];
+    }
+
+    protected function getOptions(): array
+    {
+        return ['scales' => ['y' => ['beginAtZero' => true, 'ticks' => ['precision' => 0]]]];
     }
 
     protected function getType(): string

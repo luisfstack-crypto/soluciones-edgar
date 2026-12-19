@@ -482,13 +482,13 @@ class BuyService extends Page implements HasForms
                 ->warning()
                 ->send();
         } catch (\Exception $e) {
-            Log::error('Service purchase failed.', ['exception' => $e]);
+            Log::error('Service purchase failed.', ['exception' => $e, 'user_id' => $user->id, 'service_id' => $this->service->id]);
 
             Notification::make()
                 ->title('No se pudo contratar el servicio')
                 ->body($e->getMessage() === 'Saldo insuficiente'
-                    ? 'Saldo insuficiente.'
-                    : 'Ocurrió un error al procesar tu solicitud. Consulta tus pedidos antes de intentarlo nuevamente.')
+                    ? 'Tu saldo disponible es insuficiente. Solicita una recarga para continuar.'
+                    : 'No se pudo completar la solicitud. Consulta tus pedidos antes de intentarlo nuevamente.')
                 ->danger()
                 ->send();
         }

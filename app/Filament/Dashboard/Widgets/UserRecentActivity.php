@@ -11,7 +11,7 @@ class UserRecentActivity extends BaseWidget
 {
     protected static ?int $sort = 3;
     protected int | string | array $columnSpan = 6;
-    protected static ?string $heading = 'Mis Actividades Recientes';
+    protected static ?string $heading = 'Actividad reciente';
 
     public function table(Table $table): Table
     {
@@ -26,6 +26,13 @@ class UserRecentActivity extends BaseWidget
                 Tables\Columns\TextColumn::make('status')
                     ->label('Estado')
                     ->badge()
+                    ->icon(fn (string $state): string => match ($state) {
+                        'pending' => 'heroicon-m-clock',
+                        'processing' => 'heroicon-m-arrow-path',
+                        'completed', 'approved' => 'heroicon-m-check-circle',
+                        'rejected' => 'heroicon-m-x-circle',
+                        default => 'heroicon-m-information-circle',
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'pending' => 'gray',
                         'processing' => 'info',
@@ -34,7 +41,7 @@ class UserRecentActivity extends BaseWidget
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pendiente',
-                        'processing' => 'En Proceso',
+                        'processing' => 'En proceso',
                         'completed' => 'Completado',
                         'rejected' => 'Rechazado',
                         default => $state,

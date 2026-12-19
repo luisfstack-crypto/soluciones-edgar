@@ -109,6 +109,8 @@ class DepositRequestResource extends Resource
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd()
                     ->fontFamily('mono')
                     ->alignEnd()
                     ->extraAttributes(['class' => 'tabular-nums']),
@@ -119,6 +121,13 @@ class DepositRequestResource extends Resource
                 Tables\Columns\TextColumn::make('status')
                     ->label('Estado')
                     ->badge()
+                    ->icon(fn (string $state): string => match ($state) {
+                        'pending' => 'heroicon-m-clock',
+                        'processing' => 'heroicon-m-arrow-path',
+                        'completed', 'approved' => 'heroicon-m-check-circle',
+                        'rejected' => 'heroicon-m-x-circle',
+                        default => 'heroicon-m-information-circle',
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'pending' => 'gray',
                         'approved' => 'success',

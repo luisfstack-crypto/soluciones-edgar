@@ -170,3 +170,14 @@
     .fi-body .fi-simple-page:has(.se-auth-context) > section { @apply p-10; }
     .se-auth-context { @apply flex flex-col justify-between gap-6 rounded-s-xl border-e border-primary-200 bg-primary-50 p-10 dark:border-primary-400/20 dark:bg-primary-400/10; }
 }
+
+/* Purchase flows share one layout and one payment summary. */
+.se-purchase-layout { @apply grid min-w-0 grid-cols-1 items-start gap-5; }
+.se-summary-row { @apply flex flex-wrap items-start justify-between gap-x-3 gap-y-1 text-gray-700 dark:text-gray-300; }
+.se-summary-row dd { @apply ml-auto break-words text-right font-medium text-gray-950 dark:text-white; }
+@media (min-width: 1024px) {
+    .se-purchase-layout { grid-template-columns: minmax(0, 7fr) minmax(250px, 5fr); }
+    .se-purchase-summary { position: sticky; top: 5rem; }
+}
+.se-summary-row dd.se-negative { @apply text-danger-700 dark:text-danger-300; }
+.se-service-card { @apply rounded-xl bg-white dark:bg-gray-900; transition-property: background-color, border-color; transition-duration: 180ms; }

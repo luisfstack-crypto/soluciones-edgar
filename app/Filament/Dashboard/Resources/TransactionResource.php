@@ -51,11 +51,18 @@ class TransactionResource extends Resource
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
                     ->badge()
+                    ->icon(fn (string $state): string => match ($state) {
+                        'deposit' => 'heroicon-m-arrow-down-circle',
+                        'purchase' => 'heroicon-m-shopping-bag',
+                        'refund' => 'heroicon-m-arrow-uturn-left',
+                        'bono_promocion' => 'heroicon-m-gift',
+                        default => 'heroicon-m-information-circle',
+                    })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'deposit' => 'Depósito',
                         'purchase' => 'Pago',
                         'refund' => 'Reembolso',
-                        'bono_promocion' => 'Bono promoción',
+                        'bono_promocion' => 'Bono promocional',
                         default => $state,
                     })
                     ->color(fn (string $state): string => match ($state) {
@@ -72,6 +79,8 @@ class TransactionResource extends Resource
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd()
                     ->fontFamily('mono')
                     ->alignEnd()
                     ->extraAttributes(['class' => 'tabular-nums'])

@@ -16,7 +16,7 @@ class ServiceResource extends Resource
     protected static ?string $model = Service::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-bolt';
-    protected static ?string $navigationLabel = 'Catálogo de Servicios';
+    protected static ?string $navigationLabel = 'Catálogo de servicios';
     protected static ?string $modelLabel = 'Servicio';
     protected static ?string $pluralModelLabel = 'Servicios';
     protected static ?string $navigationGroup = 'Operaciones';
@@ -86,7 +86,7 @@ class ServiceResource extends Resource
                             ->extraAttributes(['class' => 'absolute inset-0 z-10']),
                     ])->space(2)->extraAttributes(['class' => 'p-5']),
                 ])->space(0)->extraAttributes(fn (?Service $record): array => $record ? [
-                    'class' => 'relative bg-white dark:bg-gray-800 rounded-xl shadow-sm ring-1 ring-gray-950/5 dark:ring-white/10 overflow-hidden transform transition hover:shadow-lg hover:-translate-y-1 duration-300 ' . ($record->is_maintenance ? 'opacity-60' : ''),
+                    'class' => 'se-service-card relative overflow-hidden ' . ($record->is_maintenance ? 'opacity-60' : ''),
                 ] : []),
             ])
             ->groups([
@@ -100,22 +100,22 @@ class ServiceResource extends Resource
             ])
             ->actions([
                 Tables\Actions\Action::make('edit')
-                    ->label('Editar Servicio')
+                    ->label('Editar servicio')
                     ->icon('heroicon-m-pencil-square')
                     ->color('gray')
                     ->url(fn (?Service $record) => $record ? "/admin/services/{$record->id}/edit" : '#')
                     ->visible(fn () => auth()->user()->is_admin)
-                    ->extraAttributes(['class' => 'w-full justify-center mb-2 mx-4']),
+                    ->extraAttributes(['class' => 'min-h-10 justify-center']),
 
                 Tables\Actions\Action::make('hire')
-                    ->label(fn () => auth()->user()->is_admin ? 'Solicitar (Gratis)' : 'Contratar Servicio')
+                    ->label(fn () => auth()->user()->is_admin ? 'Solicitar (Gratis)' : 'Contratar servicio')
                     ->icon('heroicon-m-shopping-bag')
                     ->button()
                     ->size('lg')
                     ->color('primary')
                     ->disabled(fn (?Service $record): bool => ! $record || ! $record->isAvailable())
                     ->url(fn (?Service $record) => $record ? route('filament.dashboard.pages.buy-service') . '?service=' . $record->id : '#')
-                    ->extraAttributes(['class' => 'w-full justify-center mb-4 mx-4']),
+                    ->extraAttributes(['class' => 'min-h-12 justify-center w-full']),
             ])
             ->bulkActions([]);
     }

@@ -43,6 +43,10 @@ class DashboardPanelProvider extends PanelProvider
             ->databaseNotificationsPolling('10s')
             ->viteTheme('resources/css/app.css')
             ->renderHook(
+                \Filament\View\PanelsRenderHook::SIMPLE_PAGE_START,
+                fn () => view('filament.components.auth-context')
+            )
+            ->renderHook(
                 \Filament\View\PanelsRenderHook::FOOTER,
                 fn () => view('filament.components.panel-footer')
             )
