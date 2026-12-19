@@ -9,6 +9,8 @@ use Filament\Widgets\TableWidget as BaseWidget;
 
 class UserRecentActivity extends BaseWidget
 {
+    protected static bool $isLazy = false;
+
     protected static ?int $sort = 3;
     protected int | string | array $columnSpan = ['default' => 'full', 'xl' => 1];
     protected static ?string $heading = 'Actividad reciente';

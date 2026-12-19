@@ -8,6 +8,8 @@ use Carbon\Carbon;
 
 class OrdersChart extends ChartWidget
 {
+    protected static bool $isLazy = false;
+
     protected static string $view = 'filament.widgets.order-activity-chart';
 
     protected static ?string $heading = 'Pedidos de los últimos 7 días';

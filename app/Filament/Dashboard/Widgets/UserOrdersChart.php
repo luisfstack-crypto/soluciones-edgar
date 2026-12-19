@@ -7,6 +7,8 @@ use Filament\Widgets\ChartWidget;
 
 class UserOrdersChart extends ChartWidget
 {
+    protected static bool $isLazy = false;
+
     protected static string $view = 'filament.widgets.order-activity-chart';
 
     protected static ?string $heading = 'Mis pedidos de los últimos 7 días';
