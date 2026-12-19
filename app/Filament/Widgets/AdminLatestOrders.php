@@ -24,35 +24,35 @@ class AdminLatestOrders extends BaseWidget
                 Order::query()->latest()->limit(5)
             )
             ->columns([
-                Tables\Columns\TextColumn::make('user.name')
-                    ->label('Cliente')
-                    ->limit(15),
-                Tables\Columns\TextColumn::make('service.name')
-                    ->label('Servicio')
-                    ->limit(15),
-                Tables\Columns\TextColumn::make('status')
-                    ->label('Estado')
-                    ->badge()
-                    ->icon(fn (string $state): string => match ($state) {
-                        'pending' => 'heroicon-m-clock',
-                        'processing' => 'heroicon-m-arrow-path',
-                        'completed', 'approved' => 'heroicon-m-check-circle',
-                        'rejected' => 'heroicon-m-x-circle',
-                        default => 'heroicon-m-information-circle',
-                    })
-                    ->color(fn (string $state): string => match ($state) {
-                        'pending' => 'gray',
-                        'processing' => 'info',
-                        'completed' => 'success',
-                        'rejected' => 'danger',
-                    })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pending' => 'Pendiente',
-                        'processing' => 'En proceso',
-                        'completed' => 'Completado',
-                        'rejected' => 'Rechazado',
-                        default => $state,
-                    }),
+                Tables\Columns\Layout\Stack::make([
+                    Tables\Columns\TextColumn::make('user.name')->wrap()
+                        ->label('Cliente'),
+                    Tables\Columns\TextColumn::make('service.name')->wrap()
+                        ->label('Servicio'),
+                    Tables\Columns\TextColumn::make('status')->wrap()
+                        ->label('Estado')
+                        ->badge()
+                        ->icon(fn (string $state): string => match ($state) {
+                            'pending' => 'heroicon-m-clock',
+                            'processing' => 'heroicon-m-arrow-path',
+                            'completed', 'approved' => 'heroicon-m-check-circle',
+                            'rejected' => 'heroicon-m-x-circle',
+                            default => 'heroicon-m-information-circle',
+                        })
+                        ->color(fn (string $state): string => match ($state) {
+                            'pending' => 'gray',
+                            'processing' => 'info',
+                            'completed' => 'success',
+                            'rejected' => 'danger',
+                        })
+                        ->formatStateUsing(fn (string $state): string => match ($state) {
+                            'pending' => 'Pendiente',
+                            'processing' => 'En proceso',
+                            'completed' => 'Completado',
+                            'rejected' => 'Rechazado',
+                            default => $state,
+                        }),
+                ])->space(1),
             ])
             ->actions([
                 Tables\Actions\Action::make('view')

@@ -48,14 +48,14 @@ class ServiceResource extends Resource
             ->columns([
                 Tables\Columns\Layout\Stack::make([
                     Tables\Columns\Layout\Stack::make([
-                        Tables\Columns\TextColumn::make('is_maintenance')
+                        Tables\Columns\TextColumn::make('is_maintenance')->wrap()
                             ->label('')
                             ->formatStateUsing(fn (bool $state): ?string => $state ? 'En mantenimiento' : null)
                             ->description(fn (?Service $record): ?string => $record?->is_maintenance ? $record->unavailableReason() : null)
                             ->badge()
                             ->color('warning')
                             ->visible(fn (?Service $record): bool => $record === null || $record->is_maintenance),
-                        Tables\Columns\TextColumn::make('name')
+                        Tables\Columns\TextColumn::make('name')->wrap()
                             ->weight('bold')
                             ->size(Tables\Columns\TextColumn\TextColumnSize::Large)
                             ->color('primary')
@@ -65,18 +65,18 @@ class ServiceResource extends Resource
                             ->getStateUsing(fn (Service $record) => app(\App\Services\PricingService::class)->quote($record, auth()->user())['price'])
                             ->view('filament.columns.price-reveal'),
 
-                        Tables\Columns\TextColumn::make('suggested_price')
+                        Tables\Columns\TextColumn::make('suggested_price')->wrap()
                             ->label('Venta al público')
                             ->formatStateUsing(fn ($state) => 'Venta al público: '.\Illuminate\Support\Number::currency((float) $state, 'MXN', 'es_MX').' MXN')
                             ->extraAttributes(['class' => 'font-mono tabular-nums text-right'])
                             ->color('gray'),
 
-                        Tables\Columns\TextColumn::make('processing_time')
+                        Tables\Columns\TextColumn::make('processing_time')->wrap()
                             ->icon('heroicon-m-clock')
                             ->color('gray')
                             ->size('sm'),
                             
-                        Tables\Columns\TextColumn::make('description')
+                        Tables\Columns\TextColumn::make('description')->wrap()
                             ->limit(80)
                             ->color('gray')
                             ->size('sm')

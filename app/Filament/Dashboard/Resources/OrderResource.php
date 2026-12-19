@@ -187,19 +187,23 @@ class OrderResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('id')
+                    ->extraCellAttributes(['data-se-label' => 'ID'])->wrap()
                     ->label('ID')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('service.name')
+                    ->extraCellAttributes(['data-se-label' => 'Servicio'])->wrap()
                     ->label('Servicio')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('price_at_purchase')
+                    ->extraCellAttributes(['data-se-label' => 'Costo'])->wrap()
                     ->label('Costo')
                     ->money('MXN', locale: 'es_MX')
                     ->fontFamily('mono')
                     ->alignEnd()
                     ->extraAttributes(['class' => 'tabular-nums']),
                 Tables\Columns\TextColumn::make('status')
+                    ->extraCellAttributes(['data-se-label' => 'Estado'])->wrap()
                     ->label('Estado')
                     ->badge()
                     ->icon(fn (string $state): string => match ($state) {
@@ -224,9 +228,11 @@ class OrderResource extends Resource
                     })
                     ->description(fn (Order $record): string => (string) ($record->admin_notes ?? '')),
                 Tables\Columns\ViewColumn::make('processing_timer')
+                    ->extraCellAttributes(['data-se-label' => 'Tiempo'])
                     ->label('Tiempo')
                     ->view('filament.dashboard.columns.order-timer'),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->extraCellAttributes(['data-se-label' => 'Fecha'])->wrap()
                     ->label('Fecha')
                     ->dateTime()
                     ->sortable(),

@@ -98,17 +98,21 @@ class DepositRequestResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('user.name')
+                    ->extraCellAttributes(['data-se-label' => 'Usuario'])->wrap()
                     ->label('Usuario')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('bank_name')
+                    ->extraCellAttributes(['data-se-label' => 'Banco'])->wrap()
                     ->label('Banco')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tracking_key')
+                    ->extraCellAttributes(['data-se-label' => 'Rastreo'])->wrap()
                     ->label('Rastreo')
                     ->copyable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('amount')
+                    ->extraCellAttributes(['data-se-label' => 'Monto'])->wrap()
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
                     ->fontFamily('mono')
@@ -117,10 +121,12 @@ class DepositRequestResource extends Resource
                     ->weight('bold')
                     ->color('success'),
                 Tables\Columns\ImageColumn::make('proof_image_path')
+                    ->extraCellAttributes(['data-se-label' => 'Comprobante'])
                     ->label('Comprobante')
                     ->height(50)
                     ->openUrlInNewTab(),
                 Tables\Columns\TextColumn::make('status')
+                    ->extraCellAttributes(['data-se-label' => 'Estado'])->wrap()
                     ->label('Estado')
                     ->badge()
                     ->icon(fn (string $state): string => match ($state) {
@@ -142,6 +148,7 @@ class DepositRequestResource extends Resource
                         default => $state,
                     }),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->extraCellAttributes(['data-se-label' => 'Fecha'])->wrap()
                     ->label('Fecha')
                     ->dateTime()
                     ->sortable(),
@@ -155,97 +162,99 @@ class DepositRequestResource extends Resource
                     ]),
             ])
             ->actions([
-                Tables\Actions\Action::make('approve')
-                    ->label('Aprobar y Abonar')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('¿Aprobar Depósito?')
-                    ->form([
-                        Forms\Components\Hidden::make('quote'),
-                        Forms\Components\Placeholder::make('breakdown')
-                            ->hiddenLabel()
-                            ->content(fn (Forms\Get $get) => app(RechargePromotionService::class)->breakdown(json_decode($get('quote') ?? '', true) ?? [
-                                'amount' => 0, 'bonus' => 0, 'total' => 0, 'promotion_name' => null,
-                            ])),
-                    ])
-                    ->fillForm(fn (DepositRequest $record) => [
-                        'quote' => json_encode(app(RechargePromotionService::class)->quote($record->user, (float) $record->amount)),
-                    ])
-                    ->modalDescription('Confirma el importe que se acreditará a la cuenta del usuario.')
-                    ->visible(fn (DepositRequest $record) => $record->status === 'pending' && auth()->user()->is_admin)
-                    ->action(function (DepositRequest $record, array $data) {
-                        try {
-                            $quote = app(RechargePromotionService::class)->approve($record, json_decode($data['quote'] ?? '', true) ?? []);
-                        } catch (\DomainException $exception) {
-                            Log::error('Deposit approval validation failed.', ['exception' => $exception]);
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('approve')
+                        ->label('Aprobar y Abonar')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('¿Aprobar Depósito?')
+                        ->form([
+                            Forms\Components\Hidden::make('quote'),
+                            Forms\Components\Placeholder::make('breakdown')
+                                ->hiddenLabel()
+                                ->content(fn (Forms\Get $get) => app(RechargePromotionService::class)->breakdown(json_decode($get('quote') ?? '', true) ?? [
+                                    'amount' => 0, 'bonus' => 0, 'total' => 0, 'promotion_name' => null,
+                                ])),
+                        ])
+                        ->fillForm(fn (DepositRequest $record) => [
+                            'quote' => json_encode(app(RechargePromotionService::class)->quote($record->user, (float) $record->amount)),
+                        ])
+                        ->modalDescription('Confirma el importe que se acreditará a la cuenta del usuario.')
+                        ->visible(fn (DepositRequest $record) => $record->status === 'pending' && auth()->user()->is_admin)
+                        ->action(function (DepositRequest $record, array $data) {
+                            try {
+                                $quote = app(RechargePromotionService::class)->approve($record, json_decode($data['quote'] ?? '', true) ?? []);
+                            } catch (\DomainException $exception) {
+                                Log::error('Deposit approval validation failed.', ['exception' => $exception]);
 
-                            Notification::make()
-                                ->title('La promoción o el monto cambió. Revisa el saldo acreditado y confirma nuevamente.')
-                                ->warning()
-                                ->send();
+                                Notification::make()
+                                    ->title('La promoción o el monto cambió. Revisa el saldo acreditado y confirma nuevamente.')
+                                    ->warning()
+                                    ->send();
 
-                            return;
-                        } catch (\Exception $exception) {
-                            Log::error('Deposit approval failed.', ['exception' => $exception]);
+                                return;
+                            } catch (\Exception $exception) {
+                                Log::error('Deposit approval failed.', ['exception' => $exception]);
 
-                            Notification::make()
-                                ->title('No se pudo aprobar la recarga')
-                                ->body('Revisa el estado de la solicitud antes de volver a aprobarla.')
-                                ->danger()
-                                ->send();
+                                Notification::make()
+                                    ->title('No se pudo aprobar la recarga')
+                                    ->body('Revisa el estado de la solicitud antes de volver a aprobarla.')
+                                    ->danger()
+                                    ->send();
 
-                            return;
-                        }
-
-                        if ($quote === null) {
-                            Notification::make()->title('Esta solicitud ya fue procesada anteriormente.')->warning()->send();
-
-                            return;
-                        }
-
-                        Notification::make()->title('Depósito Aprobado')
-                            ->body(app(RechargePromotionService::class)->breakdown($quote))->success()->send();
-                    }),
-
-                Tables\Actions\Action::make('reject')
-                    ->label('Rechazar')
-                    ->modalHeading('Confirmar rechazo de recarga')
-                    ->modalSubmitActionLabel('Rechazar recarga')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->form([
-                        Forms\Components\Textarea::make('reason')
-                            ->label('Motivo del rechazo')
-                            ->required(),
-                    ])
-                    ->visible(fn (DepositRequest $record) => $record->status === 'pending' && auth()->user()->is_admin)
-                    ->action(function (DepositRequest $record, array $data) {
-                        $rejected = DB::transaction(function () use ($record, $data) {
-                            $deposit = DepositRequest::query()->lockForUpdate()->findOrFail($record->id);
-                            if ($deposit->status !== 'pending') {
-                                return false;
+                                return;
                             }
 
-                            return $deposit->update([
-                                'status' => 'rejected',
-                                'admin_notes' => $data['reason'],
-                            ]);
-                        });
+                            if ($quote === null) {
+                                Notification::make()->title('Esta solicitud ya fue procesada anteriormente.')->warning()->send();
 
-                        if (! $rejected) {
-                            Notification::make()->title('Esta solicitud ya fue procesada anteriormente.')->warning()->send();
+                                return;
+                            }
 
-                            return;
-                        }
-                        
-                        Notification::make()
-                            ->title('Depósito Rechazado')
-                            ->danger()
-                            ->send();
-                    }),
-                    
-                Tables\Actions\ViewAction::make(),
+                            Notification::make()->title('Depósito Aprobado')
+                                ->body(app(RechargePromotionService::class)->breakdown($quote))->success()->send();
+                        }),
+
+                    Tables\Actions\Action::make('reject')
+                        ->label('Rechazar')
+                        ->modalHeading('Confirmar rechazo de recarga')
+                        ->modalSubmitActionLabel('Rechazar recarga')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('danger')
+                        ->form([
+                            Forms\Components\Textarea::make('reason')
+                                ->label('Motivo del rechazo')
+                                ->required(),
+                        ])
+                        ->visible(fn (DepositRequest $record) => $record->status === 'pending' && auth()->user()->is_admin)
+                        ->action(function (DepositRequest $record, array $data) {
+                            $rejected = DB::transaction(function () use ($record, $data) {
+                                $deposit = DepositRequest::query()->lockForUpdate()->findOrFail($record->id);
+                                if ($deposit->status !== 'pending') {
+                                    return false;
+                                }
+
+                                return $deposit->update([
+                                    'status' => 'rejected',
+                                    'admin_notes' => $data['reason'],
+                                ]);
+                            });
+
+                            if (! $rejected) {
+                                Notification::make()->title('Esta solicitud ya fue procesada anteriormente.')->warning()->send();
+
+                                return;
+                            }
+
+                            Notification::make()
+                                ->title('Depósito Rechazado')
+                                ->danger()
+                                ->send();
+                        }),
+
+                    Tables\Actions\ViewAction::make(),
+                ])->label('Acciones')->tooltip('Acciones')->iconButton(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

@@ -109,20 +109,25 @@ class DepositRequestResource extends Resource
             ])->render()))
             ->columns([
                 Tables\Columns\TextColumn::make('created_at')
+                    ->extraCellAttributes(['data-se-label' => 'Fecha'])->wrap()
                     ->label('Fecha')
                     ->dateTime()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('amount')
+                    ->extraCellAttributes(['data-se-label' => 'Monto'])->wrap()
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
                     ->fontFamily('mono')
                     ->alignEnd()
                     ->extraAttributes(['class' => 'tabular-nums']),
                 Tables\Columns\TextColumn::make('bank_name')
+                    ->extraCellAttributes(['data-se-label' => 'Banco Emisor'])->wrap()
                     ->label('Banco Emisor'),
                 Tables\Columns\TextColumn::make('tracking_key')
+                    ->extraCellAttributes(['data-se-label' => 'Referencia/Rastreo'])->wrap()
                     ->label('Referencia/Rastreo'),
                 Tables\Columns\TextColumn::make('status')
+                    ->extraCellAttributes(['data-se-label' => 'Estado'])->wrap()
                     ->label('Estado')
                     ->badge()
                     ->icon(fn (string $state): string => match ($state) {

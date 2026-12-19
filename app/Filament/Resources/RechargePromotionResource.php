@@ -44,44 +44,46 @@ class RechargePromotionResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->defaultSort('starts_at', 'desc')->columns([
-            Tables\Columns\TextColumn::make('name')->label('Nombre')->searchable(),
-            Tables\Columns\TextColumn::make('bonus_value')->label('Bono')
+            Tables\Columns\TextColumn::make('name')->extraCellAttributes(['data-se-label' => 'Nombre'])->wrap()->label('Nombre')->searchable(),
+            Tables\Columns\TextColumn::make('bonus_value')->extraCellAttributes(['data-se-label' => 'Bono'])->wrap()->label('Bono')
                 ->formatStateUsing(fn (RechargePromotion $record) => $record->bonusLabel()),
-            Tables\Columns\TextColumn::make('min_amount')->label('Recarga mínima')->money('MXN', locale: 'es_MX')
+            Tables\Columns\TextColumn::make('min_amount')->extraCellAttributes(['data-se-label' => 'Recarga mínima'])->wrap()->label('Recarga mínima')->money('MXN', locale: 'es_MX')
                     ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
                     ->alignEnd(),
-            Tables\Columns\TextColumn::make('pricingTier.name')->label('Nivel de tarifa')->placeholder('Todos los niveles'),
-            Tables\Columns\TextColumn::make('starts_at')->label('Inicio (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
-            Tables\Columns\TextColumn::make('ends_at')->label('Fin (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
-            Tables\Columns\TextColumn::make('max_uses_per_user')->label('Usos por usuario')->numeric(decimalPlaces: 0, locale: 'es_MX')->alignEnd()->placeholder('Sin límite'),
-            Tables\Columns\TextColumn::make('is_active')->label('Estado')
+            Tables\Columns\TextColumn::make('pricingTier.name')->extraCellAttributes(['data-se-label' => 'Nivel de tarifa'])->wrap()->label('Nivel de tarifa')->placeholder('Todos los niveles'),
+            Tables\Columns\TextColumn::make('starts_at')->extraCellAttributes(['data-se-label' => 'Inicio (CDMX)'])->wrap()->label('Inicio (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
+            Tables\Columns\TextColumn::make('ends_at')->extraCellAttributes(['data-se-label' => 'Fin (CDMX)'])->wrap()->label('Fin (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
+            Tables\Columns\TextColumn::make('max_uses_per_user')->extraCellAttributes(['data-se-label' => 'Usos por usuario'])->wrap()->label('Usos por usuario')->numeric(decimalPlaces: 0, locale: 'es_MX')->alignEnd()->placeholder('Sin límite'),
+            Tables\Columns\TextColumn::make('is_active')->extraCellAttributes(['data-se-label' => 'Estado'])->wrap()->label('Estado')
                 ->formatStateUsing(fn (bool $state): string => $state ? 'Activa' : 'Inactiva')
                 ->badge()
                 ->color(fn (bool $state): string => $state ? 'success' : 'gray')
                 ->icon(fn (bool $state): string => $state ? 'heroicon-m-check-circle' : 'heroicon-m-pause-circle'),
         ])->actions([
-            Tables\Actions\EditAction::make(),
-            Tables\Actions\Action::make('deactivate')
-                ->label('Desactivar')
-                ->color('warning')
-                ->icon('heroicon-o-pause-circle')
-                ->visible(fn (RechargePromotion $record): bool => $record->is_active)
-                ->authorize(fn (RechargePromotion $record): bool => static::canEdit($record))
-                ->requiresConfirmation()
-                ->modalHeading('Desactivar promoción')
-                ->modalDescription('Esta promoción dejará de estar disponible para nuevas recargas.')
-                ->action(fn (RechargePromotion $record) => $record->update(['is_active' => false])),
-            Tables\Actions\Action::make('activate')
-                ->label('Activar')
-                ->color('success')
-                ->icon('heroicon-o-check-circle')
-                ->visible(fn (RechargePromotion $record): bool => ! $record->is_active)
-                ->authorize(fn (RechargePromotion $record): bool => static::canEdit($record))
-                ->requiresConfirmation()
-                ->modalHeading('Activar promoción')
-                ->modalDescription('La promoción estará disponible cuando se cumplan sus condiciones.')
-                ->action(fn (RechargePromotion $record) => $record->update(['is_active' => true])),
-            Tables\Actions\DeleteAction::make(),
+            Tables\Actions\ActionGroup::make([
+                Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('deactivate')
+                    ->label('Desactivar')
+                    ->color('warning')
+                    ->icon('heroicon-o-pause-circle')
+                    ->visible(fn (RechargePromotion $record): bool => $record->is_active)
+                    ->authorize(fn (RechargePromotion $record): bool => static::canEdit($record))
+                    ->requiresConfirmation()
+                    ->modalHeading('Desactivar promoción')
+                    ->modalDescription('Esta promoción dejará de estar disponible para nuevas recargas.')
+                    ->action(fn (RechargePromotion $record) => $record->update(['is_active' => false])),
+                Tables\Actions\Action::make('activate')
+                    ->label('Activar')
+                    ->color('success')
+                    ->icon('heroicon-o-check-circle')
+                    ->visible(fn (RechargePromotion $record): bool => ! $record->is_active)
+                    ->authorize(fn (RechargePromotion $record): bool => static::canEdit($record))
+                    ->requiresConfirmation()
+                    ->modalHeading('Activar promoción')
+                    ->modalDescription('La promoción estará disponible cuando se cumplan sus condiciones.')
+                    ->action(fn (RechargePromotion $record) => $record->update(['is_active' => true])),
+                Tables\Actions\DeleteAction::make(),
+            ])->label('Acciones')->tooltip('Acciones')->iconButton(),
         ]);
     }
 

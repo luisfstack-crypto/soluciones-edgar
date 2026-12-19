@@ -45,10 +45,12 @@ class TransactionResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('created_at')
+                    ->extraCellAttributes(['data-se-label' => 'Fecha'])->wrap()
                     ->label('Fecha')
                     ->dateTime()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('type')
+                    ->extraCellAttributes(['data-se-label' => 'Tipo'])->wrap()
                     ->label('Tipo')
                     ->badge()
                     ->icon(fn (string $state): string => match ($state) {
@@ -73,10 +75,12 @@ class TransactionResource extends Resource
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('description')
+                    ->extraCellAttributes(['data-se-label' => 'Descripción'])
                     ->label('Descripción')
                     ->wrap()
                     ->limit(50),
                 Tables\Columns\TextColumn::make('amount')
+                    ->extraCellAttributes(['data-se-label' => 'Monto'])->wrap()
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
                     ->fontFamily('mono')

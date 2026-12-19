@@ -16,6 +16,7 @@ class PricingTierResource extends Resource
     protected static ?string $navigationGroup = 'Precios y promociones';
     protected static ?string $navigationIcon = 'heroicon-o-tag';
     protected static ?string $navigationLabel = 'Niveles de tarifa';
+    protected static ?string $breadcrumb = 'Niveles de tarifa';
     protected static ?string $modelLabel = 'Nivel de tarifa';
     protected static ?string $pluralModelLabel = 'Niveles de tarifa';
 
@@ -36,18 +37,20 @@ class PricingTierResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->defaultSort('sort_order')->columns([
-            Tables\Columns\TextColumn::make('name')->label('Nombre')->searchable(),
-            Tables\Columns\TextColumn::make('base_discount_pct')->label('Descuento base')->numeric(maxDecimalPlaces: 2, locale: 'es_MX')->suffix('%')->alignEnd(),
-            Tables\Columns\IconColumn::make('is_default')->label('Predeterminado')->boolean(),
-            Tables\Columns\IconColumn::make('is_active')->label('Activo')->boolean(),
+            Tables\Columns\TextColumn::make('name')->extraCellAttributes(['data-se-label' => 'Nombre'])->wrap()->label('Nombre')->searchable(),
+            Tables\Columns\TextColumn::make('base_discount_pct')->extraCellAttributes(['data-se-label' => 'Descuento base'])->wrap()->label('Descuento base')->numeric(maxDecimalPlaces: 2, locale: 'es_MX')->suffix('%')->alignEnd(),
+            Tables\Columns\IconColumn::make('is_default')->extraCellAttributes(['data-se-label' => 'Predeterminado'])->label('Predeterminado')->boolean(),
+            Tables\Columns\IconColumn::make('is_active')->extraCellAttributes(['data-se-label' => 'Activo'])->label('Activo')->boolean(),
         ])->actions([
-            Tables\Actions\EditAction::make(),
-            Tables\Actions\Action::make('preview')->label('Vista previa como cliente')->icon('heroicon-o-eye')
-                ->visible(fn (PricingTier $record) => $record->is_active && auth()->user()?->is_admin)
-                ->url(fn (PricingTier $record) => static::getUrl('preview', ['record' => $record])),
-            Tables\Actions\Action::make('prices')->label('Matriz de precios')->icon('heroicon-o-table-cells')
+            Tables\Actions\Action::make('prices')->label('Precios')->icon('heroicon-o-table-cells')
                 ->visible(fn (PricingTier $record) => ! $record->is_default)
                 ->url(fn (PricingTier $record) => static::getUrl('prices', ['record' => $record])),
+            Tables\Actions\EditAction::make()->label('Editar'),
+            Tables\Actions\ActionGroup::make([
+                Tables\Actions\Action::make('preview')->label('Vista previa')->icon('heroicon-o-eye')
+                    ->visible(fn (PricingTier $record) => $record->is_active && auth()->user()?->is_admin)
+                    ->url(fn (PricingTier $record) => static::getUrl('preview', ['record' => $record])),
+            ])->label('Acciones')->tooltip('Acciones')->iconButton(),
         ]);
     }
 

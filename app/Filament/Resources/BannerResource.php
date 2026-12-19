@@ -63,9 +63,11 @@ class BannerResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('title')
+                    ->extraCellAttributes(['data-se-label' => 'Título'])->wrap()
                     ->label('Título')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('category')
+                    ->extraCellAttributes(['data-se-label' => 'Tipo de anuncio'])->wrap()
                     ->label('Tipo de anuncio')
                     ->getStateUsing(fn (Banner $record): string => $record->category)
                     ->badge()
@@ -83,25 +85,31 @@ class BannerResource extends Resource
                         default => 'info',
                     }),
                 Tables\Columns\TextColumn::make('priority')
+                    ->extraCellAttributes(['data-se-label' => 'Prioridad'])->wrap()
                     ->label('Prioridad')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('requires_acknowledgement')
+                    ->extraCellAttributes(['data-se-label' => 'Lectura'])->wrap()
                     ->label('Lectura')
                     ->badge()
                     ->getStateUsing(fn (Banner $record): string => $record->requires_acknowledgement ? 'Obligatoria' : 'Opcional')
                     ->color(fn (string $state): string => $state === 'Obligatoria' ? 'warning' : 'gray'),
                 Tables\Columns\TextColumn::make('status')
+                    ->extraCellAttributes(['data-se-label' => 'Estado'])->wrap()
                     ->label('Estado')
                     ->getStateUsing(fn (Banner $record): string => $record->is_active ? 'Activo' : 'Inactivo')
                     ->badge()
                     ->color(fn (string $state): string => $state === 'Activo' ? 'success' : 'gray'),
                 Tables\Columns\ToggleColumn::make('is_active')
+                    ->extraCellAttributes(['data-se-label' => 'Visible'])
                     ->label('Visible')
                     ->sortable(),
                 Tables\Columns\TextInputColumn::make('sort_order')
+                    ->extraCellAttributes(['data-se-label' => 'Orden'])
                     ->label('Orden')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('updated_at')
+                    ->extraCellAttributes(['data-se-label' => 'Actualizado'])->wrap()
                     ->label('Actualizado')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),

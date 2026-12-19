@@ -292,41 +292,41 @@ class ServiceResource extends Resource
             ])
             ->columns([
                 Tables\Columns\Layout\Stack::make([
-                    Tables\Columns\TextColumn::make('code')
+                    Tables\Columns\TextColumn::make('code')->wrap()
                         ->weight(FontWeight::Bold)
                         ->color('primary')
                         ->size(Tables\Columns\TextColumn\TextColumnSize::Medium)
                         ->searchable(),
-                    Tables\Columns\TextColumn::make('name')
+                    Tables\Columns\TextColumn::make('name')->wrap()
                         ->weight(FontWeight::Bold)
                         ->size(Tables\Columns\TextColumn\TextColumnSize::Large)
                         ->searchable(),
-                    Tables\Columns\TextColumn::make('is_maintenance')
+                    Tables\Columns\TextColumn::make('is_maintenance')->wrap()
                         ->label('Disponibilidad')
                         ->formatStateUsing(fn (bool $state): string => $state ? 'En mantenimiento' : 'Disponible')
                         ->badge()
                         ->icon(fn (bool $state): string => $state ? 'heroicon-m-wrench-screwdriver' : 'heroicon-m-check-circle')
                         ->color(fn (bool $state): string => $state ? 'warning' : 'success'),
-                    Tables\Columns\TextColumn::make('category.name')
+                    Tables\Columns\TextColumn::make('category.name')->wrap()
                         ->label('Categoría / Etiqueta')
                         ->badge()
                         ->color('info'),
-                    Tables\Columns\TextColumn::make('description')
+                    Tables\Columns\TextColumn::make('description')->wrap()
                         ->color('gray')
                         ->limit(100),
 
-                    Tables\Columns\TextColumn::make('active_schedule')
+                    Tables\Columns\TextColumn::make('active_schedule')->wrap()
                         ->formatStateUsing(fn ($state) => "Horario: " . $state)
                         ->icon('heroicon-m-clock')
                         ->color('warning')
                         ->size(Tables\Columns\TextColumn\TextColumnSize::Small),
 
-                    Tables\Columns\TextColumn::make('processing_time')
+                    Tables\Columns\TextColumn::make('processing_time')->wrap()
                          ->prefix('Tiempo estimado: ')
                          ->color('gray')
                          ->size(Tables\Columns\TextColumn\TextColumnSize::Small),
 
-                    Tables\Columns\TextColumn::make('pending')
+                    Tables\Columns\TextColumn::make('pending')->wrap()
                          ->counts('orders', fn (Builder $query) => $query->whereIn('status', ['pending', 'processing']))
                          ->label('Atención Requerida')
                          ->badge()
@@ -335,14 +335,14 @@ class ServiceResource extends Resource
                          ->formatStateUsing(fn ($state) => $state > 0 ? "{$state} Pendientes" : "Sin pendientes")
                          ->extraAttributes(fn ($state) => $state > 0 ? ['class' => 'font-bold'] : []),
 
-                    Tables\Columns\TextColumn::make('price')
+                    Tables\Columns\TextColumn::make('price')->wrap()
                         ->money('MXN', locale: 'es_MX')
                         ->fontFamily('mono')
                         ->alignEnd()
                         ->weight(FontWeight::Bold)
                         ->color('success')
                         ->size(Tables\Columns\TextColumn\TextColumnSize::Large),
-                    Tables\Columns\TextColumn::make('suggested_price')
+                    Tables\Columns\TextColumn::make('suggested_price')->wrap()
                         ->label('Venta al público')
                         ->money('MXN', locale: 'es_MX')
                         ->fontFamily('mono')

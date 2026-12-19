@@ -24,36 +24,39 @@ class UserRecentActivity extends BaseWidget
                 Order::query()->where('user_id', auth()->id())->latest()->limit(5)
             )
             ->columns([
-                Tables\Columns\TextColumn::make('service.name')
-                    ->label('Servicio')
-                    ->limit(20),
-                Tables\Columns\TextColumn::make('status')
-                    ->label('Estado')
-                    ->badge()
-                    ->icon(fn (string $state): string => match ($state) {
-                        'pending' => 'heroicon-m-clock',
-                        'processing' => 'heroicon-m-arrow-path',
-                        'completed', 'approved' => 'heroicon-m-check-circle',
-                        'rejected' => 'heroicon-m-x-circle',
-                        default => 'heroicon-m-information-circle',
-                    })
-                    ->color(fn (string $state): string => match ($state) {
-                        'pending' => 'gray',
-                        'processing' => 'info',
-                        'completed' => 'success',
-                        'rejected' => 'danger',
-                    })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pending' => 'Pendiente',
-                        'processing' => 'En proceso',
-                        'completed' => 'Completado',
-                        'rejected' => 'Rechazado',
-                        default => $state,
-                    }),
-                Tables\Columns\TextColumn::make('created_at')
-                    ->label('Hace')
-                    ->since()
-                    ->dateTimeTooltip(),
+                Tables\Columns\Layout\Split::make([
+                    Tables\Columns\Layout\Stack::make([
+                        Tables\Columns\TextColumn::make('service.name')->wrap()
+                            ->label('Servicio'),
+                        Tables\Columns\TextColumn::make('created_at')->wrap()
+                            ->label('Hace')
+                            ->since()
+                            ->dateTimeTooltip()->color('gray'),
+                    ])->space(1),
+                    Tables\Columns\TextColumn::make('status')->wrap()
+                        ->label('Estado')
+                        ->badge()
+                        ->icon(fn (string $state): string => match ($state) {
+                            'pending' => 'heroicon-m-clock',
+                            'processing' => 'heroicon-m-arrow-path',
+                            'completed', 'approved' => 'heroicon-m-check-circle',
+                            'rejected' => 'heroicon-m-x-circle',
+                            default => 'heroicon-m-information-circle',
+                        })
+                        ->color(fn (string $state): string => match ($state) {
+                            'pending' => 'gray',
+                            'processing' => 'info',
+                            'completed' => 'success',
+                            'rejected' => 'danger',
+                        })
+                        ->formatStateUsing(fn (string $state): string => match ($state) {
+                            'pending' => 'Pendiente',
+                            'processing' => 'En proceso',
+                            'completed' => 'Completado',
+                            'rejected' => 'Rechazado',
+                            default => $state,
+                        })->grow(false),
+                ])->from('sm'),
             ]);
     }
 }

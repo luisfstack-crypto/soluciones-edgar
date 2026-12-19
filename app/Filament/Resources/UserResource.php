@@ -97,15 +97,19 @@ class UserResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
+                    ->extraCellAttributes(['data-se-label' => 'Nombre'])->wrap()
                     ->label('Nombre')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('email')
+                    ->extraCellAttributes(['data-se-label' => 'Correo'])->wrap()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('phone')
+                    ->extraCellAttributes(['data-se-label' => 'Teléfono'])->wrap()
                     ->label('Teléfono')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('account_type')
+                    ->extraCellAttributes(['data-se-label' => 'Tipo'])->wrap()
                     ->label('Tipo')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
@@ -119,58 +123,65 @@ class UserResource extends Resource
                         default => $state,
                     }),
                 Tables\Columns\IconColumn::make('is_verified_company')
+                    ->extraCellAttributes(['data-se-label' => 'Verificado'])
                     ->label('Verificado')
                     ->boolean()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('balance')
+                    ->extraCellAttributes(['data-se-label' => 'Saldo'])->wrap()
                     ->label('Saldo')
                     ->money('MXN', locale: 'es_MX')
                     ->fontFamily('mono')
                     ->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->extraCellAttributes(['data-se-label' => 'Registrado'])->wrap()
                     ->label('Registrado')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
+                    ->extraCellAttributes(['data-se-label' => 'Actualizado'])->wrap()
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('is_admin')
+                    ->extraCellAttributes(['data-se-label' => 'Administrador'])
                     ->boolean(),
             ])
             ->filters([
                 //
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\Action::make('adjustBalance')
-                    ->label('Ajustar saldo')
-                    ->icon('heroicon-o-banknotes')
-                    ->modalHeading('Confirmar ajuste de saldo')
-                    ->modalSubmitActionLabel('Confirmar ajuste')
-                    ->authorize(fn (): bool => auth()->user()?->is_admin === true)
-                    ->form([
-                        Forms\Components\TextInput::make('amount')
-                            ->label('Importe (+ abono / - cargo)')
-                            ->numeric()
-                            ->required()
-                            ->step(0.01),
-                        Forms\Components\TextInput::make('description')
-                            ->label('Motivo')
-                            ->required()
-                            ->maxLength(200),
-                    ])
-                    ->action(function (User $record, array $data): void {
-                        $record->adjustBalance((float) $data['amount'], 'Ajuste manual: ' . $data['description']);
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\Action::make('adjustBalance')
+                        ->label('Ajustar saldo')
+                        ->icon('heroicon-o-banknotes')
+                        ->modalHeading('Confirmar ajuste de saldo')
+                        ->modalSubmitActionLabel('Confirmar ajuste')
+                        ->authorize(fn (): bool => auth()->user()?->is_admin === true)
+                        ->form([
+                            Forms\Components\TextInput::make('amount')
+                                ->label('Importe (+ abono / - cargo)')
+                                ->numeric()
+                                ->required()
+                                ->step(0.01),
+                            Forms\Components\TextInput::make('description')
+                                ->label('Motivo')
+                                ->required()
+                                ->maxLength(200),
+                        ])
+                        ->action(function (User $record, array $data): void {
+                            $record->adjustBalance((float) $data['amount'], 'Ajuste manual: ' . $data['description']);
 
-                        \Filament\Notifications\Notification::make()
-                            ->title('Saldo ajustado')
-                            ->success()
-                            ->send();
-                    }),
-                Tables\Actions\DeleteAction::make(),
+                            \Filament\Notifications\Notification::make()
+                                ->title('Saldo ajustado')
+                                ->success()
+                                ->send();
+                        }),
+                    Tables\Actions\DeleteAction::make(),
+                ])->label('Acciones')->tooltip('Acciones')->iconButton(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

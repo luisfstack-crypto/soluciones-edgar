@@ -35,6 +35,8 @@ class AdminPanelProvider extends PanelProvider
             ->darkModeBrandLogo(fn () => '/images/logo-dark.png')
             ->brandLogoHeight('2.75rem')
             ->sidebarWidth('16rem')
+            ->sidebarCollapsibleOnDesktop(true)
+            ->maxContentWidth(\Filament\Support\Enums\MaxWidth::Full)
             ->favicon(fn () => '/images/favicon-32x32.png')
             ->colors([
                 'primary' => Color::Indigo,  

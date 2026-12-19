@@ -24,37 +24,39 @@ class LatestOrders extends BaseWidget
                     ->limit(5)
             )
             ->columns([
-                Tables\Columns\TextColumn::make('user.name')
-                    ->label('Cliente')
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('service.name')
-                    ->label('Servicio'),
-                Tables\Columns\TextColumn::make('status')
-                    ->label('Estado')
-                    ->badge()
-                    ->icon(fn (string $state): string => match ($state) {
-                        'pending' => 'heroicon-m-clock',
-                        'processing' => 'heroicon-m-arrow-path',
-                        'completed', 'approved' => 'heroicon-m-check-circle',
-                        'rejected' => 'heroicon-m-x-circle',
-                        default => 'heroicon-m-information-circle',
-                    })
-                    ->color(fn (string $state): string => match ($state) {
-                        'pending' => 'gray',
-                        'processing' => 'info',
-                        'completed' => 'success',
-                        'rejected' => 'danger',
-                    })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pending' => 'Pendiente',
-                        'processing' => 'En proceso',
-                        'completed' => 'Completado',
-                        'rejected' => 'Rechazado',
-                        default => $state,
-                    }),
-                Tables\Columns\TextColumn::make('created_at')
-                    ->label('Fecha')
-                    ->dateTime('d M Y, H:i'),
+                Tables\Columns\Layout\Stack::make([
+                    Tables\Columns\TextColumn::make('user.name')->wrap()
+                        ->label('Cliente')
+                        ->sortable(),
+                    Tables\Columns\TextColumn::make('service.name')->wrap()
+                        ->label('Servicio'),
+                    Tables\Columns\TextColumn::make('status')->wrap()
+                        ->label('Estado')
+                        ->badge()
+                        ->icon(fn (string $state): string => match ($state) {
+                            'pending' => 'heroicon-m-clock',
+                            'processing' => 'heroicon-m-arrow-path',
+                            'completed', 'approved' => 'heroicon-m-check-circle',
+                            'rejected' => 'heroicon-m-x-circle',
+                            default => 'heroicon-m-information-circle',
+                        })
+                        ->color(fn (string $state): string => match ($state) {
+                            'pending' => 'gray',
+                            'processing' => 'info',
+                            'completed' => 'success',
+                            'rejected' => 'danger',
+                        })
+                        ->formatStateUsing(fn (string $state): string => match ($state) {
+                            'pending' => 'Pendiente',
+                            'processing' => 'En proceso',
+                            'completed' => 'Completado',
+                            'rejected' => 'Rechazado',
+                            default => $state,
+                        }),
+                    Tables\Columns\TextColumn::make('created_at')->wrap()
+                        ->label('Fecha')
+                        ->dateTime('d M Y, H:i'),
+                ])->space(1),
             ])
             ->paginated(false);
     }
