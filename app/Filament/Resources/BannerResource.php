@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\BannerResource\Pages;
-use App\Filament\Resources\BannerResource\RelationManagers;
 use App\Models\Banner;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -11,7 +10,6 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class BannerResource extends Resource
 {
@@ -31,16 +29,21 @@ class BannerResource extends Resource
                     ->label('Título (Interno o Principal)')
                     ->required()
                     ->maxLength(255),
-                Forms\Components\Select::make('type')
-                    ->label('Tipo de Aviso')
-                    ->options([
-                        'info' => 'Informativo (Azul)',
-                        'success' => 'Éxito / Positivo (Verde)',
-                        'warning' => 'Advertencia (Amarillo)',
-                        'danger' => 'Alerta Crítica (Rojo)',
-                    ])
+                Forms\Components\Select::make('category')
+                    ->label('Tipo de anuncio')
+                    ->options(Banner::CATEGORIES)
                     ->required()
                     ->default('info'),
+                Forms\Components\TextInput::make('priority')
+                    ->label('Prioridad')
+                    ->integer()
+                    ->default(0)
+                    ->required()
+                    ->helperText('Dentro del mismo tipo, los valores mayores aparecen primero.'),
+                Forms\Components\Toggle::make('requires_acknowledgement')
+                    ->label('Requiere confirmación de lectura')
+                    ->default(true)
+                    ->helperText('Solicita confirmación al publicar o actualizar el aviso.'),
                 Forms\Components\RichEditor::make('content')
                     ->label('Contenido del Aviso')
                     ->required()
@@ -62,41 +65,79 @@ class BannerResource extends Resource
                 Tables\Columns\TextColumn::make('title')
                     ->label('Título')
                     ->searchable(),
-                Tables\Columns\TextColumn::make('type')
-                    ->label('Tipo')
+                Tables\Columns\TextColumn::make('category')
+                    ->label('Tipo de anuncio')
+                    ->getStateUsing(fn (Banner $record): string => $record->category)
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'info' => 'Informativo',
-                        'success' => 'Positivo',
-                        'warning' => 'Advertencia',
-                        'danger' => 'Crítico',
-                        default => $state,
-                    })
+                    ->formatStateUsing(fn (string $state): string => Banner::CATEGORIES[$state])
                     ->icon(fn (string $state): string => match ($state) {
-                        'success' => 'heroicon-m-check-circle',
-                        'warning', 'danger' => 'heroicon-m-exclamation-triangle',
+                        'outage' => 'heroicon-m-exclamation-triangle',
+                        'delay' => 'heroicon-m-clock',
+                        'maintenance' => 'heroicon-m-wrench-screwdriver',
                         default => 'heroicon-m-information-circle',
                     })
                     ->color(fn (string $state): string => match ($state) {
-                        'info' => 'info',
-                        'success' => 'success',
-                        'warning' => 'warning',
-                        'danger' => 'danger',
-                        default => 'gray',
+                        'outage' => 'danger',
+                        'delay' => 'warning',
+                        'maintenance' => 'gray',
+                        default => 'info',
                     }),
+                Tables\Columns\TextColumn::make('priority')
+                    ->label('Prioridad')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('requires_acknowledgement')
+                    ->label('Lectura')
+                    ->badge()
+                    ->getStateUsing(fn (Banner $record): string => $record->requires_acknowledgement ? 'Obligatoria' : 'Opcional')
+                    ->color(fn (string $state): string => $state === 'Obligatoria' ? 'warning' : 'gray'),
+                Tables\Columns\TextColumn::make('status')
+                    ->label('Estado')
+                    ->getStateUsing(fn (Banner $record): string => $record->is_active ? 'Activo' : 'Inactivo')
+                    ->badge()
+                    ->color(fn (string $state): string => $state === 'Activo' ? 'success' : 'gray'),
                 Tables\Columns\ToggleColumn::make('is_active')
-                    ->label('Activo'),
+                    ->label('Visible')
+                    ->sortable(),
                 Tables\Columns\TextInputColumn::make('sort_order')
                     ->label('Orden')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('updated_at')
+                    ->label('Actualizado')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable(),
             ])
-            ->defaultSort('sort_order', 'asc')
+            ->defaultSort(fn (Builder $query): Builder => $query->inAnnouncementOrder())
             ->filters([
-                //
+                Tables\Filters\TernaryFilter::make('is_active')
+                    ->label('Estado')
+                    ->trueLabel('Activos')
+                    ->falseLabel('Inactivos'),
+                Tables\Filters\SelectFilter::make('category')
+                    ->label('Tipo de anuncio')
+                    ->options(Banner::CATEGORIES)
+                    ->query(function (Builder $query, array $data): Builder {
+                        $category = $data['value'] ?? null;
+
+                        if (!$category) {
+                            return $query;
+                        }
+
+                        return $query->where(function (Builder $query) use ($category): void {
+                            $query->where('category', $category)
+                                ->orWhere(function (Builder $query) use ($category): void {
+                                    $query->whereNull('category')->where(function (Builder $query) use ($category): void {
+                                        match ($category) {
+                                            'outage' => $query->where('type', 'danger'),
+                                            'delay' => $query->where('type', 'warning'),
+                                            'info' => $query->whereNotIn('type', ['danger', 'warning']),
+                                            default => $query->whereRaw('1 = 0'),
+                                        };
+                                    });
+                                });
+                        });
+                    }),
+                Tables\Filters\TernaryFilter::make('requires_acknowledgement')
+                    ->label('Confirmación de lectura'),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

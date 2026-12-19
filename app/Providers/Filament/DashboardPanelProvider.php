@@ -81,7 +81,9 @@ class DashboardPanelProvider extends PanelProvider
             ->renderHook(
                 \Filament\View\PanelsRenderHook::CONTENT_START,
                 fn (): string => \Illuminate\Support\Facades\Blade::render(<<<'HTML'
-                    @include('filament.components.banners')
+                    @if(auth()->check())
+                        @livewire('banner-announcements')
+                    @endif
                 HTML)
             )
             ->renderHook(
