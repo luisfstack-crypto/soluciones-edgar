@@ -37,6 +37,7 @@ class DepositRequestResource extends Resource
                 Forms\Components\Grid::make(['default' => 1, 'xl' => 2])
                     ->schema([
                         Forms\Components\Group::make()
+                            ->columnSpan(1)
                             ->schema([
                                 Forms\Components\Section::make('Información bancaria')
                                     ->description('Realiza tu transferencia a la siguiente cuenta y sube tu comprobante.')
@@ -64,6 +65,7 @@ class DepositRequestResource extends Resource
                                     ]),
                             ]),
                         Forms\Components\Section::make('Registrar comprobante')
+                            ->columnSpan(1)
                             ->schema([
                                 Forms\Components\Hidden::make('user_id')
                                     ->default(auth()->id()),
