@@ -21,7 +21,14 @@
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
                                     <td align="left">
-                                        <img src="{{ asset('images/logo.png') }}" alt="Soluciones Edgar" width="180" height="65" style="display:block;width:180px;height:65px;max-width:100%;border:0;color:#0f172a;font-size:18px;font-weight:bold;">
+                                        @if(is_file(public_path('images/logo.png')) && is_readable(public_path('images/logo.png')))
+                                            {{-- Brevo's API uses a public URL; other mail transports can embed the local logo. --}}
+                                            @if(isset($message) && config('mail.default') !== 'brevo')
+                                                <img src="{{ $message->embed(public_path('images/logo.png')) }}" alt="Soluciones Edgar" width="180" height="65" style="display:block;width:180px;height:65px;max-width:100%;border:0;color:#0f172a;font-size:18px;font-weight:bold;">
+                                            @else
+                                                <img src="{{ asset('images/logo.png') }}" alt="Soluciones Edgar" width="180" height="65" style="display:block;width:180px;height:65px;max-width:100%;border:0;color:#0f172a;font-size:18px;font-weight:bold;">
+                                            @endif
+                                        @endif
                                     </td>
                                 </tr>
                                 <tr><td style="padding-top:4px;font-size:13px;color:#475569;line-height:20px;">Soluciones Edgar</td></tr>
