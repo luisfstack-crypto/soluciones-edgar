@@ -8,7 +8,7 @@ use Carbon\Carbon;
 
 class OrdersChart extends ChartWidget
 {
-    protected static ?string $heading = 'Pedidos por Día (Última Semana)';
+    protected static ?string $heading = 'Pedidos de los últimos 7 días';
     protected static ?int $sort = 2;
     protected int | string | array $columnSpan = 6;
 
@@ -40,7 +40,7 @@ class OrdersChart extends ChartWidget
                     'tension' => 0.4,
                 ],
                 [
-                    'label' => 'En Proceso',
+                    'label' => 'En proceso',
                     'data' => $processingData,
                     'borderColor' => '#0ea5e9', // sky-500
                     'backgroundColor' => 'rgba(14, 165, 233, 0.1)',
@@ -58,6 +58,11 @@ class OrdersChart extends ChartWidget
             ],
             'labels' => $labels,
         ];
+    }
+
+    protected function getOptions(): array
+    {
+        return ['scales' => ['y' => ['beginAtZero' => true, 'ticks' => ['precision' => 0]]]];
     }
 
     protected function getType(): string

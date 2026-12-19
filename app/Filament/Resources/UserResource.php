@@ -124,7 +124,9 @@ class UserResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('balance')
                     ->label('Saldo')
-                    ->money('MXN')
+                    ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Registrado')
@@ -135,9 +137,6 @@ class UserResource extends Resource
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('balance')
-                    ->numeric()
-                    ->sortable(),
                 Tables\Columns\IconColumn::make('is_admin')
                     ->boolean(),
             ])
@@ -148,6 +147,9 @@ class UserResource extends Resource
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\Action::make('adjustBalance')
                     ->label('Ajustar saldo')
+                    ->icon('heroicon-o-banknotes')
+                    ->modalHeading('Confirmar ajuste de saldo')
+                    ->modalSubmitActionLabel('Confirmar ajuste')
                     ->authorize(fn (): bool => auth()->user()?->is_admin === true)
                     ->form([
                         Forms\Components\TextInput::make('amount')

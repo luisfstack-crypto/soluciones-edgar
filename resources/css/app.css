@@ -140,3 +140,33 @@
         scroll-behavior: auto;
     }
 }
+
+/* Dashboard statistics and quick navigation */
+.fi-body .fi-wi-stats-overview-stats-ctn { @apply grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4; }
+.fi-body .fi-wi-stats-overview-stat { @apply flex min-w-0 flex-col justify-between p-5; transition-property: border-color, background-color, box-shadow; transition-duration: 180ms; }
+.fi-body .fi-wi-stats-overview-stat > div:first-child { @apply gap-y-3; }
+.fi-body .fi-wi-stats-overview-stat-icon { @apply h-9 w-9 rounded-lg bg-primary-50 p-2 text-primary-700 dark:bg-primary-400/10 dark:text-primary-300; }
+.fi-body .fi-wi-stats-overview-stat-label { @apply min-w-0 break-words text-sm font-semibold text-gray-700 dark:text-gray-200; }
+.fi-body .fi-wi-stats-overview-stat-value { @apply break-words font-mono text-2xl font-semibold tabular-nums tracking-tight; }
+.fi-body .fi-wi-stats-overview-stat-description { @apply text-[13px] leading-relaxed text-gray-600 dark:text-gray-400; }
+.fi-body .se-quick-action .fi-wi-stats-overview-stat-value { font-family: inherit; @apply text-lg; }
+.fi-body .se-quick-action { @apply relative border-s-4 border-s-primary-500; }
+@media (hover: hover) {
+    .fi-body .se-quick-action:hover { @apply border-primary-300 bg-primary-50/50 shadow-md dark:border-primary-400/30 dark:bg-primary-400/5 dark:shadow-none; }
+}
+.fi-body .se-quick-action:focus-visible { @apply outline outline-2 outline-offset-2 outline-primary-600; }
+
+/* Authentication, using each panel's own primary palette and font */
+.fi-body .fi-simple-main-ctn { @apply px-4 py-8 sm:px-8; }
+.fi-body .fi-simple-main { @apply my-0 max-w-lg rounded-xl border border-gray-200 p-6 shadow-sm ring-0 dark:border-white/10 dark:shadow-none sm:p-8; }
+.fi-body .fi-simple-header { @apply items-start; }
+.fi-body .fi-simple-header-heading, .fi-body .fi-simple-header-subheading { @apply text-start; }
+.fi-body .fi-simple-main .fi-input-wrp { min-height: 46px; }
+.fi-body .fi-simple-main .fi-btn { min-height: 48px; }
+.se-auth-context { @apply hidden; }
+@media (min-width: 1024px) {
+    .fi-body .fi-simple-main:has(.se-auth-context) { @apply max-w-5xl p-0; }
+    .fi-body .fi-simple-page:has(.se-auth-context) { @apply grid grid-cols-2 items-stretch gap-0; }
+    .fi-body .fi-simple-page:has(.se-auth-context) > section { @apply p-10; }
+    .se-auth-context { @apply flex flex-col justify-between gap-6 rounded-s-xl border-e border-primary-200 bg-primary-50 p-10 dark:border-primary-400/20 dark:bg-primary-400/10; }
+}

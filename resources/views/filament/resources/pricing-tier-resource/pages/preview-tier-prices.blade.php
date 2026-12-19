@@ -5,9 +5,9 @@
             Elegir otro nivel
         </x-filament::button>
     </div>
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         @foreach ($services as $service)
-            <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+            <div class="se-surface">
                 <h2 class="font-semibold text-gray-900 dark:text-white">{{ $service['name'] }}</h2>
                 <div class="mt-3 flex flex-col items-end gap-1">
                     <p class="font-mono tabular-nums text-right font-bold text-green-700 dark:text-green-300">

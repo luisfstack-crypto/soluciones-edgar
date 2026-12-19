@@ -58,6 +58,13 @@ class TransactionResource extends Resource
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
                     ->badge()
+                    ->icon(fn (string $state): string => match ($state) {
+                        'deposit' => 'heroicon-m-arrow-down-circle',
+                        'purchase' => 'heroicon-m-shopping-bag',
+                        'refund' => 'heroicon-m-arrow-uturn-left',
+                        'bono_promocion' => 'heroicon-m-gift',
+                        default => 'heroicon-m-information-circle',
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'deposit' => 'success',
                         'purchase' => 'danger',
@@ -69,7 +76,7 @@ class TransactionResource extends Resource
                         'deposit' => 'Depósito',
                         'purchase' => 'Compra',
                         'refund' => 'Reembolso',
-                        'bono_promocion' => 'Bono promoción',
+                        'bono_promocion' => 'Bono promocional',
                         default => $state,
                     }),
                 Tables\Columns\TextColumn::make('description')
@@ -78,7 +85,9 @@ class TransactionResource extends Resource
                     ->wrap(),
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
-                    ->money('MXN')
+                    ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd()
                     ->sortable()
                     ->color(fn ($record) => $record->type === 'purchase' ? 'danger' : 'success')
                     ->weight('bold'),
@@ -90,7 +99,7 @@ class TransactionResource extends Resource
                         'deposit' => 'Depósito',
                         'purchase' => 'Compra',
                         'refund' => 'Reembolso',
-                        'bono_promocion' => 'Bono promoción',
+                        'bono_promocion' => 'Bono promocional',
                     ]),
             ])
             ->actions([

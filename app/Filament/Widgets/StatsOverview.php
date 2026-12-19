@@ -2,84 +2,61 @@
 
 namespace App\Filament\Widgets;
 
+use App\Models\DepositRequest;
 use App\Models\Order;
+use App\Models\User;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Number;
 
 class StatsOverview extends BaseWidget
 {
     protected static ?int $sort = 1;
+
+    protected ?string $heading = 'Estado de la operación';
 
     protected function getStats(): array
     {
         $user = auth()->user();
 
         if ($user->is_admin) {
-            $pendingDeposits = \App\Models\DepositRequest::where('status', 'pending');
+            $pendingDeposits = DepositRequest::where('status', 'pending');
             $pendingAmount = $pendingDeposits->sum('amount');
             $pendingCount = $pendingDeposits->count();
 
             return [
-                Stat::make('Total de Pedidos', Order::count())
-                    ->description('Volumen total de solicitudes')
-                    ->descriptionIcon('heroicon-m-shopping-bag')
-                    ->chart([7, 2, 10, 3, 15, 4, 18])
-                    ->color('primary')
-                    ->extraAttributes([
-                        'class' => 'cursor-pointer [transition-property:transform,box-shadow] duration-200 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
-                    ]),
-
-                Stat::make('Ingresos por Aprobar', '$' . number_format($pendingAmount, 2))
+                Stat::make('Total de pedidos', Number::format(Order::count(), locale: 'es_MX'))
+                    ->icon('heroicon-m-shopping-bag')
+                    ->description('Solicitudes registradas')
+                    ->color('primary'),
+                Stat::make('Recargas por aprobar', Number::currency((float) $pendingAmount, 'MXN', 'es_MX'))
+                    ->icon('heroicon-m-banknotes')
                     ->description($pendingCount . ' recargas en espera de validación')
-                    ->descriptionIcon('heroicon-m-arrow-path')
-                    ->chart([15, 12, 18, 10, 15, 20, 25])
-                    ->color('warning')
-                    ->extraAttributes([
-                        'class' => 'cursor-pointer [transition-property:transform,box-shadow] duration-200 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
-                    ]),
-
-                Stat::make('Pedidos Pendientes', Order::where('status', 'pending')->count())
-                    ->description('Trámites que requieren atención inmediata')
-                    ->descriptionIcon('heroicon-m-exclamation-circle')
-                    ->chart([1, 5, 2, 8, 4, 10, 6])
-                    ->color('danger')
-                    ->extraAttributes([
-                        'class' => 'cursor-pointer [transition-property:transform,box-shadow] duration-200 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none motion-safe:animate-pulse',
-                    ]),
-
-                Stat::make('Clientes Activos', \App\Models\User::where('is_admin', false)->count())
-                    ->description('Usuarios registrados en la plataforma')
-                    ->descriptionIcon('heroicon-m-users')
-                    ->chart([3, 7, 5, 12, 8, 15, 10])
-                    ->color('success')
-                    ->extraAttributes([
-                        'class' => 'cursor-pointer [transition-property:transform,box-shadow] duration-200 [@media(hover:hover)]:hover:shadow-lg [@media(hover:hover)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
-                    ]),
+                    ->color('warning'),
+                Stat::make('Pedidos pendientes', Number::format(Order::where('status', 'pending')->count(), locale: 'es_MX'))
+                    ->icon('heroicon-m-clock')
+                    ->description('Solicitudes que requieren atención')
+                    ->color('danger'),
+                Stat::make('Clientes registrados', Number::format(User::where('is_admin', false)->count(), locale: 'es_MX'))
+                    ->icon('heroicon-m-users')
+                    ->description('Usuarios de la plataforma')
+                    ->color('success'),
             ];
         }
 
         return [
-            Stat::make('Saldo Actual', '$' . number_format($user->balance, 2))
-                ->description('Saldo disponible para servicios')
-                ->descriptionIcon('heroicon-m-currency-dollar')
-                ->color('success')
-                ->extraAttributes([
-                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
-                ]),
-
-            Stat::make('Mis Pedidos', $user->orders()->count())
-                ->description('Historial total')
-                ->color('primary')
-                ->extraAttributes([
-                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
-                ]),
-
-            Stat::make('En Proceso', $user->orders()->whereIn('status', ['pending', 'processing'])->count())
+            Stat::make('Saldo disponible', Number::currency((float) $user->balance, 'MXN', 'es_MX'))
+                ->icon('heroicon-m-banknotes')
+                ->description('Fondos disponibles para servicios')
+                ->color('success'),
+            Stat::make('Mis pedidos', $user->orders()->count())
+                ->icon('heroicon-m-document-text')
+                ->description('Historial acumulado')
+                ->color('primary'),
+            Stat::make('En proceso', $user->orders()->whereIn('status', ['pending', 'processing'])->count())
+                ->icon('heroicon-m-clock')
                 ->description('Pedidos activos')
-                ->color('warning')
-                ->extraAttributes([
-                    'class' => 'transition-transform duration-200 [@media(hover:hover)]:hover:scale-105 motion-reduce:transition-none motion-reduce:[@media(hover:hover)]:hover:transform-none',
-                ]),
+                ->color('warning'),
         ];
     }
 }

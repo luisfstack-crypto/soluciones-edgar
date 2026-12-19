@@ -37,7 +37,7 @@ class PricingTierResource extends Resource
     {
         return $table->defaultSort('sort_order')->columns([
             Tables\Columns\TextColumn::make('name')->label('Nombre')->searchable(),
-            Tables\Columns\TextColumn::make('base_discount_pct')->label('Descuento base')->suffix('%'),
+            Tables\Columns\TextColumn::make('base_discount_pct')->label('Descuento base')->numeric(maxDecimalPlaces: 2, locale: 'es_MX')->suffix('%')->alignEnd(),
             Tables\Columns\IconColumn::make('is_default')->label('Predeterminado')->boolean(),
             Tables\Columns\IconColumn::make('is_active')->label('Activo')->boolean(),
         ])->actions([

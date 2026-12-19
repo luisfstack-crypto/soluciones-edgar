@@ -47,11 +47,13 @@ class RechargePromotionResource extends Resource
             Tables\Columns\TextColumn::make('name')->label('Nombre')->searchable(),
             Tables\Columns\TextColumn::make('bonus_value')->label('Bono')
                 ->formatStateUsing(fn (RechargePromotion $record) => $record->bonusLabel()),
-            Tables\Columns\TextColumn::make('min_amount')->label('Recarga mínima')->money('MXN'),
+            Tables\Columns\TextColumn::make('min_amount')->label('Recarga mínima')->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd(),
             Tables\Columns\TextColumn::make('pricingTier.name')->label('Nivel de tarifa')->placeholder('Todos los niveles'),
             Tables\Columns\TextColumn::make('starts_at')->label('Inicio (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
             Tables\Columns\TextColumn::make('ends_at')->label('Fin (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
-            Tables\Columns\TextColumn::make('max_uses_per_user')->label('Usos por usuario')->placeholder('Sin límite'),
+            Tables\Columns\TextColumn::make('max_uses_per_user')->label('Usos por usuario')->numeric(decimalPlaces: 0, locale: 'es_MX')->alignEnd()->placeholder('Sin límite'),
             Tables\Columns\ToggleColumn::make('is_active')->label('Activa'),
         ])->actions([
             Tables\Actions\EditAction::make(),

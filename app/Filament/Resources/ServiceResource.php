@@ -303,10 +303,10 @@ class ServiceResource extends Resource
                         ->searchable(),
                     Tables\Columns\TextColumn::make('is_maintenance')
                         ->label('Disponibilidad')
-                        ->formatStateUsing(fn (bool $state): ?string => $state ? 'En mantenimiento' : null)
+                        ->formatStateUsing(fn (bool $state): string => $state ? 'En mantenimiento' : 'Disponible')
                         ->badge()
-                        ->color('warning')
-                        ->placeholder('Disponible'),
+                        ->icon(fn (bool $state): string => $state ? 'heroicon-m-wrench-screwdriver' : 'heroicon-m-check-circle')
+                        ->color(fn (bool $state): string => $state ? 'warning' : 'success'),
                     Tables\Columns\TextColumn::make('category.name')
                         ->label('Categoría / Etiqueta')
                         ->badge()
@@ -316,7 +316,7 @@ class ServiceResource extends Resource
                         ->limit(100),
 
                     Tables\Columns\TextColumn::make('active_schedule')
-                        ->formatStateUsing(fn ($state) => "SERVICIO ACTIVO: " . $state)
+                        ->formatStateUsing(fn ($state) => "Horario: " . $state)
                         ->icon('heroicon-m-clock')
                         ->color('warning')
                         ->size(Tables\Columns\TextColumn\TextColumnSize::Small),
@@ -333,20 +333,24 @@ class ServiceResource extends Resource
                          ->icon(fn ($state) => $state > 0 ? 'heroicon-m-bell-alert' : 'heroicon-m-check-circle')
                          ->color(fn ($state) => $state > 0 ? 'danger' : 'success')
                          ->formatStateUsing(fn ($state) => $state > 0 ? "{$state} Pendientes" : "Sin pendientes")
-                         ->extraAttributes(fn ($state) => $state > 0 ? ['class' => 'animate-pulse font-bold'] : []),
+                         ->extraAttributes(fn ($state) => $state > 0 ? ['class' => 'font-bold'] : []),
 
                     Tables\Columns\TextColumn::make('price')
-                        ->money('MXN')
+                        ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd()
                         ->weight(FontWeight::Bold)
                         ->color('success')
                         ->size(Tables\Columns\TextColumn\TextColumnSize::Large),
                     Tables\Columns\TextColumn::make('suggested_price')
                         ->label('Venta al público')
-                        ->money('MXN')
+                        ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd()
                         ->badge()
                         ->color('warning')
                         ->prefix('Venta al público: ')
-                        ->placeholder('Not set'),
+                        ->placeholder('Sin definir'),
                 ])->space(3),
             ])
             ->groups([
@@ -365,7 +369,7 @@ class ServiceResource extends Resource
             ])
             ->actions([
                 Tables\Actions\Action::make('solicitar')
-                    ->label('SOLICITAR')
+                    ->label('Solicitar')
                     ->button()
                     ->color('primary')
                     ->disabled(fn (Service $record): bool => ! $record->isAvailable())

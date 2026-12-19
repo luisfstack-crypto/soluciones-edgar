@@ -110,7 +110,9 @@ class DepositRequestResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
-                    ->money('MXN')
+                    ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd()
                     ->sortable()
                     ->weight('bold')
                     ->color('success'),
@@ -121,6 +123,13 @@ class DepositRequestResource extends Resource
                 Tables\Columns\TextColumn::make('status')
                     ->label('Estado')
                     ->badge()
+                    ->icon(fn (string $state): string => match ($state) {
+                        'pending' => 'heroicon-m-clock',
+                        'processing' => 'heroicon-m-arrow-path',
+                        'completed', 'approved' => 'heroicon-m-check-circle',
+                        'rejected' => 'heroicon-m-x-circle',
+                        default => 'heroicon-m-information-circle',
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'approved' => 'success',
@@ -181,8 +190,8 @@ class DepositRequestResource extends Resource
                             Log::error('Deposit approval failed.', ['exception' => $exception]);
 
                             Notification::make()
-                                ->title('No se pudo aprobar el depósito')
-                                ->body('Ocurrió un error al procesar la solicitud. Verifica su estado antes de intentarlo nuevamente.')
+                                ->title('No se pudo aprobar la recarga')
+                                ->body('Revisa el estado de la solicitud antes de volver a aprobarla.')
                                 ->danger()
                                 ->send();
 
@@ -201,6 +210,8 @@ class DepositRequestResource extends Resource
 
                 Tables\Actions\Action::make('reject')
                     ->label('Rechazar')
+                    ->modalHeading('Confirmar rechazo de recarga')
+                    ->modalSubmitActionLabel('Rechazar recarga')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->form([

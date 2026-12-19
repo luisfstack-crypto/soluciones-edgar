@@ -134,7 +134,7 @@ class OrderResource extends Resource
                             ->disabled(fn (?Order $record): bool => $record?->isTerminal() ?? false)
                             ->options([
                                 'pending' => 'Pendiente',
-                                'processing' => 'En Proceso',
+                                'processing' => 'En proceso',
                                 'completed' => 'Completado',
                                 'rejected' => 'Rechazado',
                             ])
@@ -165,6 +165,13 @@ class OrderResource extends Resource
                         TextEntry::make('status')
                             ->label('Estado')
                             ->badge()
+                    ->icon(fn (string $state): string => match ($state) {
+                        'pending' => 'heroicon-m-clock',
+                        'processing' => 'heroicon-m-arrow-path',
+                        'completed', 'approved' => 'heroicon-m-check-circle',
+                        'rejected' => 'heroicon-m-x-circle',
+                        default => 'heroicon-m-information-circle',
+                    })
                             ->color(fn (string $state): string => match ($state) {
                                 'pending'    => 'gray',
                                 'processing' => 'info',
@@ -174,7 +181,7 @@ class OrderResource extends Resource
                             })
                             ->formatStateUsing(fn (string $state): string => match ($state) {
                                 'pending'    => 'Pendiente',
-                                'processing' => 'En Proceso',
+                                'processing' => 'En proceso',
                                 'completed'  => 'Completado',
                                 'rejected'   => 'Rechazado',
                                 default      => $state,
@@ -190,7 +197,9 @@ class OrderResource extends Resource
 
                         TextEntry::make('price_at_purchase')
                             ->label('PRECIO')
-                            ->money('MXN'),
+                            ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd(),
 
                         TextEntry::make('user.name')
                             ->label('USUARIO'),
@@ -285,11 +294,20 @@ class OrderResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('price_at_purchase')
                     ->label('Costo')
-                    ->money('MXN')
+                    ->money('MXN', locale: 'es_MX')
+                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Estado')
                     ->badge()
+                    ->icon(fn (string $state): string => match ($state) {
+                        'pending' => 'heroicon-m-clock',
+                        'processing' => 'heroicon-m-arrow-path',
+                        'completed', 'approved' => 'heroicon-m-check-circle',
+                        'rejected' => 'heroicon-m-x-circle',
+                        default => 'heroicon-m-information-circle',
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'pending' => 'gray',
                         'processing' => 'info',
@@ -298,7 +316,7 @@ class OrderResource extends Resource
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'pending' => 'Pendiente',
-                        'processing' => 'En Proceso',
+                        'processing' => 'En proceso',
                         'completed' => 'Completado',
                         'rejected' => 'Rechazado',
                         default => $state,
@@ -334,7 +352,7 @@ class OrderResource extends Resource
                     ->label('Estado')
                     ->options([
                         'pending' => 'Pendiente',
-                        'processing' => 'En Proceso',
+                        'processing' => 'En proceso',
                         'completed' => 'Completado',
                         'rejected' => 'Rechazado',
                     ]),
