@@ -181,3 +181,22 @@
 }
 .se-summary-row dd.se-negative { @apply text-danger-700 dark:text-danger-300; }
 .se-service-card { @apply rounded-xl bg-white dark:bg-gray-900; transition-property: background-color, border-color; transition-duration: 180ms; }
+
+/* Public and guest surfaces use Figtree and the public sky palette. */
+.se-public-primary, .se-public-secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-5 py-3 text-sm font-semibold;
+    transition-property: background-color, border-color, color;
+    transition-duration: 180ms;
+}
+.se-public-primary { @apply border-sky-700 bg-sky-700 text-white; }
+.se-public-secondary { @apply border-slate-300 bg-white text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-white; }
+.se-public-nav { @apply inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-slate-700 dark:text-slate-200; transition: color 180ms, background-color 180ms; }
+.se-public-primary:focus-visible, .se-public-secondary:focus-visible, .se-public-nav:focus-visible { @apply outline outline-2 outline-offset-2 outline-sky-700 dark:outline-sky-400; }
+@media (hover: hover) {
+    .se-public-primary:hover { @apply bg-sky-800; }
+    .se-public-secondary:hover { @apply bg-slate-100 dark:bg-slate-800; }
+    .se-public-nav:hover { @apply bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-300; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .se-public-primary, .se-public-secondary, .se-public-nav { transition: none; }
+}

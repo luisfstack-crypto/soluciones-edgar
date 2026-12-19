@@ -37,7 +37,8 @@ new #[Layout('layouts.guest')] class extends Component
 }; ?>
 
 <div>
-    <div class="mb-4 text-sm text-gray-600 dark:text-gray-400">
+    <h1 class="mb-6 text-2xl font-semibold tracking-tight">Recuperar contraseña</h1>
+    <div class="mb-4 text-sm text-slate-600 dark:text-slate-400">
         {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
     </div>
 
@@ -52,8 +53,8 @@ new #[Layout('layouts.guest')] class extends Component
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-6">
+            <x-primary-button wire:loading.attr="disabled">
                 {{ __('Email Password Reset Link') }}
             </x-primary-button>
         </div>
