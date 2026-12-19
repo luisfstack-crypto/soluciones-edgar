@@ -13,7 +13,7 @@
             rotationTimer: null,
             announcementCount: {{ $announcements->count() }},
             init() {
-                if (this.announcementCount > 1) {
+                if (this.announcementCount > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                     this.rotationTimer = setInterval(() => {
                         if (!this.isPaused) {
                             this.nextAnnouncement();
@@ -38,9 +38,11 @@
         x-on:keydown.escape.window="if (openModal) closeModal()"
     >
         <div
-            class="mb-6 flex h-11 max-h-11 items-center gap-2 overflow-hidden rounded-lg border border-gray-200 bg-white px-2 text-gray-700 shadow-sm dark:border-white/10 dark:bg-gray-900 dark:text-gray-200 sm:gap-3 sm:px-3"
+            class="se-announcement-bar mb-6 flex h-11 max-h-11 items-center gap-1 overflow-hidden rounded-lg border border-gray-200 bg-white px-2 text-gray-700 shadow-sm dark:border-white/10 dark:bg-gray-900 dark:text-gray-200 sm:gap-3 sm:px-3"
             x-on:mouseenter="isPaused = true"
             x-on:mouseleave="isPaused = false"
+            x-on:focusin="isPaused = true"
+            x-on:focusout="isPaused = false"
             aria-label="Anuncios"
         >
             <div class="relative h-full min-w-0 flex-1">
@@ -76,7 +78,7 @@
                         </svg>
                         <p class="min-w-0 truncate text-sm">
                             <span class="font-semibold">{{ $announcement->title }}</span>
-                            <span class="hidden sm:inline"> — {{ $summary }}</span>
+                            <span class="hidden lg:inline"> — {{ $summary }}</span>
                         </p>
                     </div>
                 @endforeach
@@ -94,7 +96,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 19-7-7 7-7" />
                         </svg>
                     </button>
-                    <span class="hidden text-xs tabular-nums text-gray-600 dark:text-gray-300 sm:inline" x-text="`${activeIndex + 1}/{{ $announcements->count() }}`"></span>
+                    <span class="text-xs font-mono font-semibold tabular-nums text-gray-700 dark:text-gray-200" x-text="`${activeIndex + 1}/{{ $announcements->count() }}`"></span>
                     <button
                         type="button"
                         x-on:click="nextAnnouncement()"
@@ -111,9 +113,11 @@
             <button
                 type="button"
                 x-on:click="openModal = true"
+                aria-label="Ver todos los anuncios ({{ $announcements->count() }})"
                 class="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md px-2 text-[13px] font-semibold text-primary-700 transition-colors duration-150 motion-reduce:transition-none [@media(hover:hover)]:hover:bg-primary-50 dark:text-primary-400 dark:[@media(hover:hover)]:hover:bg-primary-400/10 sm:text-sm"
             >
-                Ver todos ({{ $announcements->count() }})
+                <span class="sm:hidden">Ver</span>
+                <span class="hidden sm:inline">Ver todos ({{ $announcements->count() }})</span>
             </button>
         </div>
 

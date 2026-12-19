@@ -21,3 +21,122 @@
         to { opacity: 1; transform: translateY(0); }
     }
 }
+
+/* Shared Filament shell and operational surfaces */
+.fi-body {
+    font-family: var(--font-family), ui-sans-serif, system-ui, sans-serif;
+    @apply bg-gray-50 text-gray-950 dark:bg-gray-950 dark:text-white;
+}
+.fi-body .fi-main-ctn,
+.fi-body .fi-main,
+.fi-body .fi-page,
+.fi-body .fi-wi-widget {
+    min-width: 0;
+}
+.fi-body .fi-topbar > nav {
+    @apply h-16 gap-2 border-b border-gray-200 bg-white px-3 shadow-sm ring-0 dark:border-white/10 dark:bg-gray-900 dark:shadow-none sm:gap-3 sm:px-6;
+}
+.fi-body .fi-sidebar {
+    @apply border-e border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900;
+    transition-property: transform, width;
+    transition-duration: 200ms;
+}
+.fi-body .fi-sidebar-header {
+    @apply border-b border-gray-200 px-5 shadow-none ring-0 dark:border-white/10;
+}
+.fi-body .fi-sidebar-nav { @apply gap-y-5 px-4 py-6; }
+.fi-body .fi-sidebar-nav-groups { @apply mx-0 gap-y-5; }
+.fi-body .fi-sidebar-group-label { @apply text-xs font-semibold text-gray-600 dark:text-gray-400; }
+.fi-body .fi-sidebar-item-button {
+    @apply min-h-11 gap-3 rounded-lg px-3 py-2;
+    transition-property: background-color, color, border-color;
+    transition-duration: 180ms;
+}
+.fi-body .fi-sidebar-item-icon { @apply h-5 w-5 shrink-0; }
+.fi-body .fi-sidebar-item.fi-active > .fi-sidebar-item-button {
+    @apply bg-primary-50 text-primary-800 ring-1 ring-inset ring-primary-200 dark:bg-primary-400/10 dark:text-primary-300 dark:ring-primary-400/20;
+}
+.fi-body .fi-sidebar-item.fi-active > .fi-sidebar-item-button :is(.fi-sidebar-item-label, .fi-sidebar-item-icon) {
+    @apply text-primary-800 dark:text-primary-300;
+}
+.fi-body .fi-logo { max-width: 100%; object-fit: contain; }
+.fi-body .fi-header { @apply flex-wrap gap-3 border-b border-gray-200 pb-5 dark:border-white/10; }
+.fi-body .fi-header-heading { @apply text-2xl font-semibold tracking-tight sm:text-3xl; }
+.fi-body .fi-header-subheading { @apply text-sm leading-relaxed; }
+.fi-body .fi-header > div { min-width: 0; }
+.fi-body .fi-header > div:last-child { @apply flex-wrap; }
+.fi-body .fi-section,
+.fi-body .fi-ta-ctn,
+.fi-body .fi-wi-stats-overview-stat,
+.fi-body .fi-modal-window {
+    @apply rounded-xl border border-gray-200 bg-white shadow-sm ring-0 dark:border-white/10 dark:bg-gray-900 dark:shadow-none;
+}
+.fi-body .fi-section-header {
+    @apply border-b border-gray-200 bg-gray-50/60 dark:border-white/10 dark:bg-white/[0.02];
+}
+.fi-body .fi-section-header-heading { @apply text-base font-semibold; }
+.fi-body .fi-ta-header-toolbar { @apply flex-wrap gap-3 py-4; }
+.fi-body .fi-ta-content { @apply min-w-0 overflow-x-auto; overscroll-behavior-x: contain; }
+.fi-body .fi-ta-table thead { @apply bg-gray-50 dark:bg-white/5; }
+.fi-body .fi-ta-header-cell { @apply py-3; }
+.fi-body .fi-ta-header-cell-label { @apply text-xs font-semibold text-gray-700 dark:text-gray-200; }
+.fi-body .fi-ta-text { @apply py-3; }
+.fi-body .fi-ta-row { transition-property: background-color; transition-duration: 160ms; }
+.fi-body .fi-ta-actions { @apply flex-nowrap items-center gap-2; }
+.fi-body .fi-ta-actions > :is(a, button) { @apply min-h-9 whitespace-nowrap; }
+.fi-body .fi-ta-empty-state { @apply py-16; }
+.fi-body .fi-ta-empty-state-icon-ctn { @apply rounded-xl bg-primary-50 dark:bg-primary-400/10; }
+.fi-body .fi-ta-empty-state-icon { @apply text-primary-700 dark:text-primary-300; }
+.fi-body .fi-fo-field-wrp-label { @apply text-sm font-semibold; }
+.fi-body .fi-input-wrp { @apply min-h-10 rounded-lg; }
+.fi-body .fi-input { @apply py-2.5; }
+.fi-body .fi-btn { @apply rounded-lg; }
+.fi-body .fi-btn,
+.fi-body .fi-icon-btn,
+.fi-body .fi-input-wrp { transition-property: background-color, border-color, color, box-shadow; transition-duration: 180ms; }
+.fi-body .fi-btn:focus-visible,
+.fi-body .fi-icon-btn:focus-visible { @apply outline outline-2 outline-offset-2 outline-primary-600 dark:outline-primary-400; }
+.fi-body .fi-badge { @apply text-xs font-semibold; }
+.fi-body .fi-badge.fi-color-custom { color: rgb(var(--c-700, var(--primary-700))); }
+.dark .fi-body .fi-badge.fi-color-custom { color: rgb(var(--c-300, var(--primary-300))); }
+.fi-body .fi-btn.fi-color-primary:not(.fi-btn-outlined) { @apply bg-primary-700 text-white; }
+.dark .fi-body .fi-btn.fi-color-primary:not(.fi-btn-outlined) { @apply bg-primary-700 text-white; }
+
+.se-surface { @apply min-w-0 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-gray-900 dark:shadow-none sm:p-6; }
+.se-money { @apply font-mono tabular-nums; }
+.se-panel-footer { @apply flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 px-5 py-4 text-xs text-gray-600 dark:border-white/10 dark:text-gray-400; }
+.se-support-link { @apply hidden min-h-10 items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm font-medium text-gray-700 dark:border-white/10 dark:text-gray-200 xl:inline-flex; transition-property: background-color, border-color, color; transition-duration: 180ms; }
+.se-wallet { @apply flex min-w-0 flex-col gap-0.5 rounded-lg border border-primary-200 bg-primary-50 px-2.5 py-1.5 text-[13px] leading-tight text-primary-900 dark:border-primary-400/20 dark:bg-primary-400/10 dark:text-primary-200; }
+.se-wallet > div { @apply flex flex-wrap items-baseline justify-between gap-x-2; }
+.se-wallet .se-wallet-bonus { @apply text-gray-700 dark:text-gray-300; }
+.se-announcement-bar { @apply border-s-4 border-s-primary-500 bg-white dark:bg-gray-900; }
+
+@media (hover: hover) {
+    .se-support-link:hover { @apply border-primary-300 bg-primary-50 text-primary-800 dark:border-primary-400/30 dark:bg-primary-400/10 dark:text-primary-200; }
+    .fi-body .fi-btn.fi-color-primary:not(.fi-btn-outlined):hover { @apply bg-primary-800; }
+    .fi-body .fi-sidebar-item:not(.fi-active) > .fi-sidebar-item-button:hover { @apply bg-gray-100 dark:bg-white/5; }
+}
+@media (max-width: 1279px) {
+    .fi-body .fi-btn { min-height: 40px; }
+    .fi-body .fi-form-actions .fi-btn,
+    .fi-body .fi-simple-page .fi-btn { min-height: 48px; }
+    .fi-body .fi-icon-btn { min-width: 40px; min-height: 40px; }
+    .fi-body .fi-input-wrp { min-height: 46px; }
+    .fi-body .fi-ta-actions > :is(a, button) { min-height: 40px; }
+}
+@media (max-width: 767px) {
+    .fi-body .fi-topbar > nav { @apply gap-1.5; }
+    .fi-body .fi-main { @apply px-4; }
+    .fi-body .fi-ta-table { min-width: max-content; }
+    .fi-body .fi-ta-header-toolbar > div { min-width: 0; }
+    .fi-body .fi-header > div:last-child { @apply w-full; }
+    .fi-body .fi-header .fi-ac { @apply flex-wrap; }
+    .se-wallet { @apply px-1.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fi-body *, .se-surface, .se-support-link {
+        transition-duration: 0ms;
+        animation-duration: 0ms;
+        scroll-behavior: auto;
+    }
+}
