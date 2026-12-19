@@ -18,9 +18,9 @@ class BannerResource extends Resource
     protected static ?string $model = Banner::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-megaphone';
-    protected static ?string $navigationLabel = 'Avisos y Publicidad';
+    protected static ?string $navigationLabel = 'Avisos y publicidad';
     protected static ?string $modelLabel = 'Aviso';
-    protected static ?string $pluralModelLabel = 'Avisos y Publicidad';
+    protected static ?string $pluralModelLabel = 'Avisos y publicidad';
     protected static ?string $navigationGroup = 'Administración';
 
     public static function form(Form $form): Form
@@ -65,6 +65,18 @@ class BannerResource extends Resource
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'info' => 'Informativo',
+                        'success' => 'Positivo',
+                        'warning' => 'Advertencia',
+                        'danger' => 'Crítico',
+                        default => $state,
+                    })
+                    ->icon(fn (string $state): string => match ($state) {
+                        'success' => 'heroicon-m-check-circle',
+                        'warning', 'danger' => 'heroicon-m-exclamation-triangle',
+                        default => 'heroicon-m-information-circle',
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'info' => 'info',
                         'success' => 'success',

@@ -20,7 +20,7 @@ class UserResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-users';
     protected static ?string $navigationGroup = 'Administración';
     protected static ?string $modelLabel = 'Usuario';
-    protected static ?string $pluralModelLabel = 'Catálogo de Usuarios';
+    protected static ?string $pluralModelLabel = 'Catálogo de usuarios';
     protected static ?int $navigationSort = 3;
 
     public static function form(Form $form): Form
@@ -125,7 +125,7 @@ class UserResource extends Resource
                 Tables\Columns\TextColumn::make('balance')
                     ->label('Saldo')
                     ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->fontFamily('mono')
                     ->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')

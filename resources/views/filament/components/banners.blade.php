@@ -38,7 +38,7 @@
         x-on:keydown.escape.window="if (openModal) closeModal()"
     >
         <div
-            class="se-announcement-bar mb-6 flex h-11 max-h-11 items-center gap-1 overflow-hidden rounded-lg border border-gray-200 bg-white px-2 text-gray-700 shadow-sm dark:border-white/10 dark:bg-gray-900 dark:text-gray-200 sm:gap-3 sm:px-3"
+            class="se-announcement-bar mb-2 flex h-11 max-h-11 items-center gap-1 overflow-hidden rounded-lg border border-gray-200 bg-white px-2 text-gray-700 shadow-sm dark:border-white/10 dark:bg-gray-900 dark:text-gray-200 sm:gap-3 sm:px-3"
             x-on:mouseenter="isPaused = true"
             x-on:mouseleave="isPaused = false"
             x-on:focusin="isPaused = true"

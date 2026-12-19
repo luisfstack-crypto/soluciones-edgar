@@ -19,7 +19,7 @@ class ServiceResource extends Resource
     protected static ?string $model = Service::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-cpu-chip';
-    protected static ?string $navigationLabel = 'Catálogo de Servicios';
+    protected static ?string $navigationLabel = 'Catálogo de servicios';
     protected static ?string $modelLabel = 'Servicio';
     protected static ?string $pluralModelLabel = 'Servicios';
     protected static ?string $navigationGroup = 'Operaciones';
@@ -337,16 +337,16 @@ class ServiceResource extends Resource
 
                     Tables\Columns\TextColumn::make('price')
                         ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
-                    ->alignEnd()
+                        ->fontFamily('mono')
+                        ->alignEnd()
                         ->weight(FontWeight::Bold)
                         ->color('success')
                         ->size(Tables\Columns\TextColumn\TextColumnSize::Large),
                     Tables\Columns\TextColumn::make('suggested_price')
                         ->label('Venta al público')
                         ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
-                    ->alignEnd()
+                        ->fontFamily('mono')
+                        ->alignEnd()
                         ->badge()
                         ->color('warning')
                         ->prefix('Venta al público: ')

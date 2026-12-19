@@ -21,4 +21,8 @@
         </div>
         <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Soluciones Edgar</span>
     </aside>
+@else
+    <a href="{{ filament()->getHomeUrl() }}" class="mb-5 inline-flex" aria-label="Soluciones Edgar">
+        <x-application-logo class="h-12 w-36" />
+    </a>
 @endif

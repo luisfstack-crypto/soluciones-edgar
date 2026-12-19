@@ -45,6 +45,14 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotificationsPolling('10s')
             ->viteTheme('resources/css/app.css')
             ->renderHook(
+                \Filament\View\PanelsRenderHook::HEAD_END,
+                fn () => view('filament.components.responsive-sidebar')
+            )
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::TOPBAR_START,
+                fn () => view('filament.components.mobile-brand')
+            )
+            ->renderHook(
                 \Filament\View\PanelsRenderHook::SIMPLE_PAGE_START,
                 fn () => view('filament.components.auth-context')
             )

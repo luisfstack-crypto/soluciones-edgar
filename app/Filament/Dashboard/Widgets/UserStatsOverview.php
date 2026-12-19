@@ -9,6 +9,8 @@ use Illuminate\Support\HtmlString;
 
 class UserStatsOverview extends BaseWidget
 {
+    protected static bool $isLazy = false;
+
     protected ?string $heading = 'Resumen de tu cuenta';
 
     protected function getStats(): array

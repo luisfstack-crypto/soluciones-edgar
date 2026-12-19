@@ -13,7 +13,7 @@ use Filament\Tables\Table;
 class PricingTierResource extends Resource
 {
     protected static ?string $model = PricingTier::class;
-    protected static ?string $navigationGroup = 'Precios y Promociones';
+    protected static ?string $navigationGroup = 'Precios y promociones';
     protected static ?string $navigationIcon = 'heroicon-o-tag';
     protected static ?string $navigationLabel = 'Niveles de tarifa';
     protected static ?string $modelLabel = 'Nivel de tarifa';

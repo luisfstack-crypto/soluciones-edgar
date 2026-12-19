@@ -19,10 +19,10 @@ class DepositRequestResource extends Resource
     protected static ?string $model = DepositRequest::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
-    protected static ?string $navigationLabel = 'Abonar Saldo';
+    protected static ?string $navigationLabel = 'Abonar saldo';
     protected static ?string $modelLabel = 'Solicitud de Depósito';
     protected static ?string $pluralModelLabel = 'Solicitudes de Depósito';
-    protected static ?string $navigationGroup = 'Mi Billetera';
+    protected static ?string $navigationGroup = 'Mi billetera';
     protected static ?int $navigationSort = 1;
 
     public static function getEloquentQuery(): Builder
@@ -109,8 +109,6 @@ class DepositRequestResource extends Resource
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
-                    ->alignEnd()
                     ->fontFamily('mono')
                     ->alignEnd()
                     ->extraAttributes(['class' => 'tabular-nums']),

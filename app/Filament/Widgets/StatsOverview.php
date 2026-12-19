@@ -11,6 +11,8 @@ use Illuminate\Support\Number;
 
 class StatsOverview extends BaseWidget
 {
+    protected static bool $isLazy = false;
+
     protected static ?int $sort = 1;
 
     protected ?string $heading = 'Estado de la operación';

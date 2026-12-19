@@ -10,12 +10,14 @@ use Filament\Widgets\TableWidget as BaseWidget;
 class AdminLatestOrders extends BaseWidget
 {
     protected static ?int $sort = 3;
-    protected int | string | array $columnSpan = 6;
+    protected int | string | array $columnSpan = ['default' => 'full', 'xl' => 1];
     protected static ?string $heading = 'Últimos Pedidos del Sistema';
 
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading('Sin pedidos recientes')
+            ->emptyStateDescription('Los nuevos pedidos aparecerán aquí.')
             ->query(
                 Order::query()->latest()->limit(5)
             )

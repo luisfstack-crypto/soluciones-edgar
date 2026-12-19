@@ -13,7 +13,7 @@ use Filament\Tables\Table;
 class RechargePromotionResource extends Resource
 {
     protected static ?string $model = RechargePromotion::class;
-    protected static ?string $navigationGroup = 'Precios y Promociones';
+    protected static ?string $navigationGroup = 'Precios y promociones';
     protected static ?string $navigationIcon = 'heroicon-o-gift';
     protected static ?string $navigationLabel = 'Promociones de recarga';
     protected static ?string $modelLabel = 'Promoción de recarga';
@@ -54,9 +54,33 @@ class RechargePromotionResource extends Resource
             Tables\Columns\TextColumn::make('starts_at')->label('Inicio (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
             Tables\Columns\TextColumn::make('ends_at')->label('Fin (CDMX)')->dateTime(timezone: 'America/Mexico_City')->sortable(),
             Tables\Columns\TextColumn::make('max_uses_per_user')->label('Usos por usuario')->numeric(decimalPlaces: 0, locale: 'es_MX')->alignEnd()->placeholder('Sin límite'),
-            Tables\Columns\ToggleColumn::make('is_active')->label('Activa'),
+            Tables\Columns\TextColumn::make('is_active')->label('Estado')
+                ->formatStateUsing(fn (bool $state): string => $state ? 'Activa' : 'Inactiva')
+                ->badge()
+                ->color(fn (bool $state): string => $state ? 'success' : 'gray')
+                ->icon(fn (bool $state): string => $state ? 'heroicon-m-check-circle' : 'heroicon-m-pause-circle'),
         ])->actions([
             Tables\Actions\EditAction::make(),
+            Tables\Actions\Action::make('deactivate')
+                ->label('Desactivar')
+                ->color('warning')
+                ->icon('heroicon-o-pause-circle')
+                ->visible(fn (RechargePromotion $record): bool => $record->is_active)
+                ->authorize(fn (RechargePromotion $record): bool => static::canEdit($record))
+                ->requiresConfirmation()
+                ->modalHeading('Desactivar promoción')
+                ->modalDescription('Esta promoción dejará de estar disponible para nuevas recargas.')
+                ->action(fn (RechargePromotion $record) => $record->update(['is_active' => false])),
+            Tables\Actions\Action::make('activate')
+                ->label('Activar')
+                ->color('success')
+                ->icon('heroicon-o-check-circle')
+                ->visible(fn (RechargePromotion $record): bool => ! $record->is_active)
+                ->authorize(fn (RechargePromotion $record): bool => static::canEdit($record))
+                ->requiresConfirmation()
+                ->modalHeading('Activar promoción')
+                ->modalDescription('La promoción estará disponible cuando se cumplan sus condiciones.')
+                ->action(fn (RechargePromotion $record) => $record->update(['is_active' => true])),
             Tables\Actions\DeleteAction::make(),
         ]);
     }

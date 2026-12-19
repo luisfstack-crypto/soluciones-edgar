@@ -18,9 +18,9 @@ class TransactionResource extends Resource
     protected static ?string $model = Transaction::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
-    protected static ?string $navigationLabel = 'Historial Financiero';
+    protected static ?string $navigationLabel = 'Historial financiero';
     protected static ?string $modelLabel = 'Transacción';
-    protected static ?string $pluralModelLabel = 'Historial Financiero';
+    protected static ?string $pluralModelLabel = 'Historial financiero';
     protected static ?string $navigationGroup = 'Finanzas';
     protected static ?int $navigationSort = 2;
 
@@ -86,7 +86,7 @@ class TransactionResource extends Resource
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->fontFamily('mono')
                     ->alignEnd()
                     ->sortable()
                     ->color(fn ($record) => $record->type === 'purchase' ? 'danger' : 'success')

@@ -21,7 +21,7 @@ class DepositRequestResource extends Resource
     protected static ?string $model = DepositRequest::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
-    protected static ?string $navigationLabel = 'Solicitudes de Saldo';
+    protected static ?string $navigationLabel = 'Solicitudes de saldo';
     protected static ?string $modelLabel = 'Solicitud de Depósito';
     protected static ?string $pluralModelLabel = 'Solicitudes de Depósito';
     protected static ?string $navigationGroup = 'Finanzas';
@@ -111,7 +111,7 @@ class DepositRequestResource extends Resource
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->fontFamily('mono')
                     ->alignEnd()
                     ->sortable()
                     ->weight('bold')

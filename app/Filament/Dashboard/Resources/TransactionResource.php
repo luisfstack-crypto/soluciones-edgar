@@ -21,7 +21,7 @@ class TransactionResource extends Resource
     protected static ?string $navigationLabel = 'Movimientos';
     protected static ?string $modelLabel = 'Transacción';
     protected static ?string $pluralModelLabel = 'Movimientos';
-    protected static ?string $navigationGroup = 'Mi Billetera';
+    protected static ?string $navigationGroup = 'Mi billetera';
     protected static ?string $slug = 'movements';
     protected static ?int $navigationSort = 2;
 
@@ -79,8 +79,6 @@ class TransactionResource extends Resource
                 Tables\Columns\TextColumn::make('amount')
                     ->label('Monto')
                     ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
-                    ->alignEnd()
                     ->fontFamily('mono')
                     ->alignEnd()
                     ->extraAttributes(['class' => 'tabular-nums'])

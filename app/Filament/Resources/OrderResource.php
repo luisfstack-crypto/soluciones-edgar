@@ -23,9 +23,9 @@ class OrderResource extends Resource
     protected static ?string $model = Order::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-shopping-cart';
-    protected static ?string $navigationLabel = 'Gestión de Trámites';
+    protected static ?string $navigationLabel = 'Gestión de trámites';
     protected static ?string $modelLabel = 'Trámite';
-    protected static ?string $pluralModelLabel = 'Gestión de Trámites';
+    protected static ?string $pluralModelLabel = 'Gestión de trámites';
     protected static ?string $navigationGroup = 'Operaciones';
     protected static ?int $navigationSort = 2;
 
@@ -165,13 +165,13 @@ class OrderResource extends Resource
                         TextEntry::make('status')
                             ->label('Estado')
                             ->badge()
-                    ->icon(fn (string $state): string => match ($state) {
-                        'pending' => 'heroicon-m-clock',
-                        'processing' => 'heroicon-m-arrow-path',
-                        'completed', 'approved' => 'heroicon-m-check-circle',
-                        'rejected' => 'heroicon-m-x-circle',
-                        default => 'heroicon-m-information-circle',
-                    })
+                            ->icon(fn (string $state): string => match ($state) {
+                                'pending' => 'heroicon-m-clock',
+                                'processing' => 'heroicon-m-arrow-path',
+                                'completed', 'approved' => 'heroicon-m-check-circle',
+                                'rejected' => 'heroicon-m-x-circle',
+                                default => 'heroicon-m-information-circle',
+                            })
                             ->color(fn (string $state): string => match ($state) {
                                 'pending'    => 'gray',
                                 'processing' => 'info',
@@ -198,8 +198,8 @@ class OrderResource extends Resource
                         TextEntry::make('price_at_purchase')
                             ->label('PRECIO')
                             ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
-                    ->alignEnd(),
+                            ->fontFamily('mono')
+                            ->alignEnd(),
 
                         TextEntry::make('user.name')
                             ->label('USUARIO'),
@@ -295,7 +295,7 @@ class OrderResource extends Resource
                 Tables\Columns\TextColumn::make('price_at_purchase')
                     ->label('Costo')
                     ->money('MXN', locale: 'es_MX')
-                    ->fontFamily(\Filament\Support\Enums\FontFamily::Mono)
+                    ->fontFamily('mono')
                     ->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')

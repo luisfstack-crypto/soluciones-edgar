@@ -10,7 +10,7 @@ class OrdersChart extends ChartWidget
 {
     protected static ?string $heading = 'Pedidos de los últimos 7 días';
     protected static ?int $sort = 2;
-    protected int | string | array $columnSpan = 6;
+    protected int | string | array $columnSpan = ['default' => 'full', 'xl' => 1];
 
     protected function getData(): array
     {
@@ -58,6 +58,15 @@ class OrdersChart extends ChartWidget
             ],
             'labels' => $labels,
         ];
+    }
+
+    public function getDescription(): ?string
+    {
+        $counts = array_column($this->getCachedData()['datasets'], 'data');
+
+        return array_sum(array_map('array_sum', $counts)) === 0
+            ? 'Sin movimientos en este periodo.'
+            : null;
     }
 
     protected function getOptions(): array

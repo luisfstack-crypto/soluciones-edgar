@@ -10,6 +10,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class AdminQuickActions extends BaseWidget
 {
+    protected static bool $isLazy = false;
+
     protected static ?int $sort = 0;
 
     protected ?string $heading = 'Accesos rápidos';

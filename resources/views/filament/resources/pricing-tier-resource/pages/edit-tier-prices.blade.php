@@ -6,7 +6,7 @@
         </div>
         <div class="rounded-lg bg-primary-50 px-4 py-3 dark:bg-primary-400/10">
             <p class="text-[13px] text-primary-800 dark:text-primary-300">Descuento base</p>
-            <p class="se-money text-xl font-semibold text-primary-900 dark:text-primary-200">{{ $tier->base_discount_pct }}%</p>
+            <p class="se-money text-xl font-semibold text-primary-900 dark:text-primary-200">{{ \Illuminate\Support\Number::format((float) $tier->base_discount_pct, maxPrecision: 2, locale: 'es_MX') }}%</p>
         </div>
     </section>
     <form wire:submit="save" class="space-y-4">

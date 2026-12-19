@@ -25,7 +25,7 @@ class BuyBatchService extends Page implements HasForms
 
     protected static ?string $navigationIcon = 'heroicon-o-document-duplicate';
 
-    protected static ?string $navigationLabel = 'Solicitar por Lote';
+    protected static ?string $navigationLabel = 'Solicitar por lote';
 
     protected static ?string $title = 'Solicitar por lote';
 
@@ -112,14 +112,14 @@ class BuyBatchService extends Page implements HasForms
                                             'regex' => 'Ingresa una CURP válida de 18 caracteres en mayúsculas.',
                                         ]),
                                     TextInput::make('lugarEmision')
-                                        ->label('Lugar de Emisión')
+                                        ->label('Lugar de emisión')
                                         ->placeholder('Ej. Cuauhtémoc, Ciudad de México')
                                         ->required()
                                         ->validationMessages([
                                             'required' => 'Indica el lugar de emisión.',
                                         ]),
                                 ])
-                            ->columns(2)
+                            ->columns(['default' => 1, '2xl' => 2])
                             ->defaultItems(1)
                             ->minItems(1)
                             ->addActionLabel('Agregar solicitud')
