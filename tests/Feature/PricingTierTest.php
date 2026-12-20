@@ -62,7 +62,7 @@ class PricingTierTest extends TestCase
         $user->pricing_tier_id = $tier->id;
         $this->assertFalse($pricing->quote($service, $user)['special']);
         $service->tierPrices()->create(['pricing_tier_id' => $tier->id, 'price' => 9]);
-        $this->assertFalse($pricing->quote($service, $user)['special']);
+        $this->assertTrue($pricing->quote($service, $user)['special']);
         $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['price' => 7.20]);
         $this->assertSame(7.2, $pricing->quote($service, $user)['price']);
         $this->assertTrue($pricing->quote($service, $user)['special']);
@@ -107,11 +107,13 @@ class PricingTierTest extends TestCase
 
     public function test_matrix_requires_confirmation_before_persisting_loss(): void
     {
+        (require database_path('migrations/2026_12_19_000001_add_service_tier_price_overrides.php'))->up();
         $tier = PricingTier::where('seed_key', 'wholesale')->firstOrFail();
         $service = Service::create(['name' => 'Recibo CFE', 'price' => 9, 'cost' => 6]);
         $unknown = Service::create(['name' => 'Sin costo', 'price' => 20, 'cost' => null]);
         $page = new \App\Filament\Resources\PricingTierResource\Pages\EditTierPrices();
         $page->mount($tier->id);
+        $page->modes = [$service->id => 'fixed_price', $unknown->id => 'fixed_price'];
         $page->prices = [$service->id => '5.85', $unknown->id => '12.50'];
 
         try {
@@ -127,6 +129,59 @@ class PricingTierTest extends TestCase
         $page->save();
         $this->assertEquals(5.85, $tier->prices()->where('service_id', $service->id)->value('price'));
         $this->assertEquals(12.50, $tier->prices()->where('service_id', $unknown->id)->value('price'));
+    }
+
+    public function test_dynamic_modes_and_legacy_backfill(): void
+    {
+        $pricing = new PricingService();
+        $tier = PricingTier::where('is_default', true)->firstOrFail();
+        $service = Service::create(['name' => 'Service', 'price' => 100, 'cost' => 59]);
+        $legacy = Service::create(['name' => 'Legacy', 'price' => 100]);
+        $legacy->tierPrices()->create(['pricing_tier_id' => $tier->id, 'price' => 72.35]);
+        (require database_path('migrations/2026_12_19_000001_add_service_tier_price_overrides.php'))->up();
+        $this->assertEquals('fixed_price', $legacy->tierPrices()->first()->override_type);
+        $this->assertEquals(72.35, $legacy->tierPrices()->first()->override_value);
+
+        foreach ([20 => 80, 35 => 65, 5 => 95] as $discount => $price) {
+            $tier->update(['base_discount_pct' => $discount]);
+            $quote = $pricing->resolve($service, new User());
+            $this->assertEquals($price, $quote['final_price']);
+            $this->assertFalse($quote['is_special_price']);
+            $this->assertSame($tier->id, $quote['pricing_tier_id']);
+            $this->assertEquals(72.35, $pricing->resolve($legacy, $tier)['final_price']);
+        }
+        $service->update(['price' => 70]);
+        foreach (['fixed_price' => [60, 60], 'discount_amount' => [10, 60], 'discount_pct' => [10, 63]] as $mode => [$value, $price]) {
+            $pricing->saveOverride($service, $tier, $mode, $value);
+            $quote = $pricing->resolve($service, $tier);
+            $this->assertEquals($price, $quote['final_price']);
+            $this->assertTrue($quote['is_special_price']);
+            $this->assertEquals(70 - $price, $quote['discount_amount']);
+            $this->assertEquals($price, $service->tierPrices()->first()->price);
+        }
+        $service->update(['price' => 80]);
+        $this->assertEquals(72, $pricing->resolve($service, $tier)['final_price']);
+        $service->update(['price' => 70]);
+        Schema::create('transactions', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->string('type');
+        });
+        (require database_path('migrations/2026_12_17_000002_create_recharge_promotions.php'))->up();
+        $promotion = \App\Models\RechargePromotion::create([
+            'name' => 'Bonus', 'bonus_type' => 'percentage', 'bonus_value' => 10,
+            'min_amount' => 0, 'starts_at' => now('America/Mexico_City')->subDay(),
+            'ends_at' => now('America/Mexico_City')->addDay(), 'is_active' => true,
+        ]);
+        $quote = $pricing->resolve($service, $tier);
+        $this->assertEquals(57.27, $quote['effective_price_with_bonus']);
+        $this->assertTrue($quote['below_cost_with_bonus']);
+        $promotion->update(['is_active' => false]);
+        $this->assertFalse($pricing->resolve($service, $tier)['below_cost_with_bonus']);
+        $pricing->saveOverride($service, $tier, 'inherit', null);
+        $this->assertFalse($pricing->resolve($service, $tier)['is_special_price']);
+        $this->assertEquals(66.5, $pricing->resolve($service, $tier)['final_price']);
+        $this->assertEquals(1, $tier->prices()->count());
     }
 
     public function test_reference_prices_and_guard(): void

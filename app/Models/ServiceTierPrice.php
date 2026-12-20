@@ -6,9 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class ServiceTierPrice extends Model
 {
-    protected $fillable = ['service_id', 'pricing_tier_id', 'price'];
+    protected $fillable = ['service_id', 'pricing_tier_id', 'price', 'override_type', 'override_value'];
 
-    protected $casts = ['price' => 'decimal:2'];
+    protected $casts = ['price' => 'decimal:2', 'override_value' => 'decimal:2'];
 
     public function service()
     {

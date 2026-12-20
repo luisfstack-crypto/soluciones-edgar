@@ -104,7 +104,7 @@ class ServiceResource extends Resource
                     ]),
 
                 Forms\Components\Section::make('Precios por nivel de tarifa')
-                    ->description('Si dejas un precio vacío, se elimina la tarifa personalizada y se aplica el precio público del servicio.')
+                    ->description('Configura una excepción por nivel o hereda su descuento base.')
                     ->visible(fn (?Service $record): bool => $record !== null)
                     ->schema(fn (): array => Pages\EditService::tierPriceFields()),
 
@@ -270,11 +270,10 @@ class ServiceResource extends Resource
         if ($public < $cost) {
             $losses[] = $pricing->lossDescription($name.' (Público)', $public, $cost);
         }
-        foreach (\App\Models\PricingTier::where('is_default', false)->get() as $tier) {
-            $price = $prices[$tier->id] ?? $public;
-            if ($price === '') {
-                $price = $public;
-            }
+        $service = new \App\Models\Service(['price' => $public, 'cost' => $cost]);
+        foreach (\App\Models\PricingTier::all() as $tier) {
+            $entry = $prices[$tier->id] ?? ['mode' => 'inherit'];
+            $price = $pricing->calculate($service, $tier, $entry['mode'] ?? 'inherit', is_numeric($entry['value'] ?? null) ? (float) $entry['value'] : null)['final_price'];
             if ((float) $price < $cost) {
                 $losses[] = $pricing->lossDescription($name.' ('.$tier->name.')', (float) $price, $cost);
             }

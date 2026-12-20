@@ -23,6 +23,12 @@ class EditTierPrices extends Page
     public int $tierId;
 
     public array $prices = [];
+    public array $modes = [];
+    public array $selected = [];
+    public string $filter = 'all';
+
+    #[Locked]
+    public array $originalOverrides = [];
     public bool $confirmed = false;
 
     #[Locked]
@@ -31,15 +37,35 @@ class EditTierPrices extends Page
     public function mount(int $record): void
     {
         $tier = PricingTier::findOrFail($record);
-        abort_if($tier->is_default, 403);
         $this->tierId = $tier->id;
-        $this->prices = $tier->prices()->pluck('price', 'service_id')->all();
+        $this->modes = Service::pluck('id')->mapWithKeys(fn ($id) => [$id => 'inherit'])->all();
+        foreach ($tier->prices()->whereNotNull('service_id')->get() as $override) {
+            $this->originalOverrides[$override->service_id] = [
+                'mode' => $override->override_type ?? 'fixed_price',
+                'value' => (float) ($override->override_value ?? $override->price),
+            ];
+            $this->modes[$override->service_id] = $override->override_type ?? 'fixed_price';
+            $this->prices[$override->service_id] = $override->override_value ?? $override->price;
+        }
     }
 
     public function updatedPrices(): void
     {
         $this->confirmed = false;
         $this->confirmationSignature = null;
+    }
+
+    public function updatedModes($mode, $id): void
+    {
+        if ($mode === 'inherit') {
+            unset($this->prices[$id]);
+        }
+        $this->updatedPrices();
+    }
+
+    public function modeFor(int $id): string
+    {
+        return $this->modes[$id] ?? (isset($this->prices[$id]) ? 'fixed_price' : 'inherit');
     }
 
     public function updatedConfirmed(bool $confirmed): void
@@ -49,13 +75,13 @@ class EditTierPrices extends Page
             : null;
     }
 
-    private function losses($services): array
+    private function losses($services, ?PricingTier $tier = null): array
     {
         $pricing = app(PricingService::class);
+        $tier ??= PricingTier::findOrFail($this->tierId);
         $losses = [];
         foreach ($services as $service) {
-            $price = $this->prices[$service->id] ?? null;
-            $price = is_numeric($price) ? (float) $price : (float) $service->price;
+            $price = $this->preview($service, $tier)['final_price'];
             if ($pricing->warning($price, $service->docmxCost()) === 'danger') {
                 $losses[] = $pricing->lossDescription($service->name, $price, $service->docmxCost());
             }
@@ -64,9 +90,25 @@ class EditTierPrices extends Page
         return $losses;
     }
 
+    public function preview(Service $service, PricingTier $tier, float $bonus = 0): array
+    {
+        $value = $this->prices[$service->id] ?? null;
+        return app(PricingService::class)->calculate($service, $tier, $this->modeFor($service->id), is_numeric($value) ? (float) $value : null, $bonus);
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('resetSelected')->label('Heredar seleccionados')->requiresConfirmation()
+                ->modalDescription('Los servicios seleccionados heredarán el descuento base al guardar.')
+                ->action(function (): void {
+                    foreach ($this->selected as $id) {
+                        $this->modes[$id] = 'inherit';
+                        unset($this->prices[$id]);
+                    }
+                    $this->selected = [];
+                    $this->updatedPrices();
+                }),
             Action::make('prefill')->label('Prellenar precios')->requiresConfirmation()
                 ->modalDescription('Se completarán los precios faltantes con el descuento base, redondeados a pesos enteros.')
                 ->form([
@@ -75,18 +117,11 @@ class EditTierPrices extends Page
                 ->action(function (array $data): void {
                     $tier = PricingTier::findOrFail($this->tierId);
                     $pricing = app(PricingService::class);
-                    $savedPrices = $tier->prices()->pluck('price', 'service_id')->all();
                     foreach (Service::all() as $service) {
-                        if (! ($data['overwrite_existing'] ?? false)) {
-                            $current = $this->prices[$service->id] ?? null;
-                            if (filled($current)) {
-                                continue;
-                            }
-                            if (isset($savedPrices[$service->id])) {
-                                $this->prices[$service->id] = $savedPrices[$service->id];
-                                continue;
-                            }
+                        if (! ($data['overwrite_existing'] ?? false) && $this->modeFor($service->id) !== 'inherit') {
+                            continue;
                         }
+                        $this->modes[$service->id] = 'fixed_price';
                         $this->prices[$service->id] = $pricing->prefill($service->price, $tier->base_discount_pct);
                     }
                     $this->updatedPrices();
@@ -96,26 +131,43 @@ class EditTierPrices extends Page
 
     public function save(): void
     {
-        $this->validate(['prices.*' => 'nullable|numeric|min:0|max:99999999.99|decimal:0,2']);
         DB::transaction(function (): void {
             $tier = PricingTier::query()->lockForUpdate()->findOrFail($this->tierId);
-            abort_if($tier->is_default, 403);
             $pricing = app(PricingService::class);
             $services = Service::query()->orderBy('id')->lockForUpdate()->get();
-            $losses = $this->losses($services);
+            foreach ($services as $service) {
+                $mode = $this->modeFor($service->id);
+                $value = $this->prices[$service->id] ?? null;
+                $original = $this->originalOverrides[$service->id] ?? null;
+                if ($original && $mode === $original['mode'] && is_numeric($value) && (float) $value === (float) $original['value']) {
+                    continue;
+                }
+                $pricing->validateOverride($service, $mode, $value, 'prices.'.$service->id);
+            }
+            $losses = $this->losses($services, $tier);
             $confirmed = $this->confirmed && $this->confirmationSignature === hash('sha256', json_encode($losses));
             $pricing->requireConfirmation($losses, $confirmed, 'confirmed');
 
             foreach ($services as $service) {
-                $price = $this->prices[$service->id] ?? null;
-                if ($price === null || $price === '') {
-                    $tier->prices()->where('service_id', $service->id)->delete();
-                } else {
-                    $tier->prices()->updateOrCreate(['service_id' => $service->id], ['price' => $price]);
+                if (! array_key_exists($service->id, $this->modes) && ! array_key_exists($service->id, $this->prices)) {
+                    continue;
                 }
+                $mode = $this->modeFor($service->id);
+                if ($mode === 'inherit' && ! array_key_exists($service->id, $this->originalOverrides)) {
+                    continue;
+                }
+                $value = $this->prices[$service->id] ?? null;
+                $pricing->saveOverride($service, $tier, $mode, $mode === 'inherit' ? null : (float) $value);
             }
         });
-        $this->confirmed = false;
+        $this->originalOverrides = [];
+        foreach (PricingTier::findOrFail($this->tierId)->prices()->whereNotNull('service_id')->get() as $override) {
+            $this->originalOverrides[$override->service_id] = [
+                'mode' => $override->override_type ?? 'fixed_price',
+                'value' => (float) ($override->override_value ?? $override->price),
+            ];
+        }
+        $this->updatedPrices();
         Notification::make()->title('Precios guardados')->success()->send();
     }
 

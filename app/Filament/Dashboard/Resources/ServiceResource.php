@@ -62,7 +62,6 @@ class ServiceResource extends Resource
                             ->searchable(),
                             
                         ViewColumn::make('price')
-                            ->getStateUsing(fn (Service $record) => app(\App\Services\PricingService::class)->quote($record, auth()->user())['price'])
                             ->view('filament.columns.price-reveal'),
 
                         Tables\Columns\TextColumn::make('suggested_price')->wrap()

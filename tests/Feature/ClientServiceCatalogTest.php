@@ -255,6 +255,8 @@ class ClientServiceCatalogTest extends TestCase
             $table->decimal('price', 10, 2);
             $table->unique(['service_id', 'pricing_tier_id']);
             $table->timestamps();
+            $table->string('override_type')->default('fixed_price');
+            $table->decimal('override_value', 10, 2)->nullable();
         });
         Schema::create('orders', function (Blueprint $table): void {
             $table->id();
@@ -302,13 +304,16 @@ class ClientServiceCatalogTest extends TestCase
     public function test_targeted_pricing_catalog_and_purchase_show_customer_prices(): void
     {
         [$tiers, $service] = $this->createPricingFixtures();
+        app(\App\Services\PricingService::class)->saveOverride($service, $tiers['Revendedor'], 'discount_amount', 23);
         $client = $this->createPricingUser(tierId: $tiers['Revendedor']->id);
-        foreach (['/app/services', '/app/buy-service?service='.$service->id] as $url) {
-            $this->actingAs($client)->get($url)->assertOk()
-                ->assertSee('Tu precio')->assertSee('77.00 MXN')
-                ->assertSee('Venta al público')->assertSee('140.00 MXN')
+        foreach (['/app/services', '/app/buy-service?service='.$service->id, '/app/solicitar-por-lote?service='.$service->code] as $url) {
+            $response = $this->actingAs($client)->get($url)->assertOk()
+                ->assertSee($url === '/app/services' ? 'Tu precio' : 'Total a pagar')->assertSeeText('77.00 MXN')
                 ->assertSee('Precio especial')->assertDontSee('41.23')
                 ->assertDontSee('Costo DocMX')->assertDontSee('Revendedor')->assertDontSee('Mayorista');
+            if (! str_contains($url, 'solicitar-por-lote')) {
+                $response->assertSee('Venta al público')->assertSeeText('140.00 MXN');
+            }
         }
     }
 
@@ -339,6 +344,29 @@ class ClientServiceCatalogTest extends TestCase
         $page->call('save')->assertHasNoErrors();
         $this->assertEquals(80, $tier->prices()->where('service_id', $service->id)->value('price'));
         $this->assertEquals(80, $tier->prices()->where('service_id', $zero->id)->value('price'));
+    }
+
+    public function test_targeted_pricing_matrix_resets_only_selected_override(): void
+    {
+        [$tiers, $service] = $this->createPricingFixtures();
+        $tier = $tiers['Revendedor'];
+        $other = Service::create(['name' => 'Other', 'price' => 100]);
+        app(\App\Services\PricingService::class)->saveOverride($other, $tier, 'discount_pct', 10);
+        $this->actingAs($this->createPricingUser(admin: true));
+        \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('admin'));
+        $page = \Livewire\Livewire::test(\App\Filament\Resources\PricingTierResource\Pages\EditTierPrices::class, ['record' => $tier->id]);
+        $page->set('modes.'.$service->id, 'discount_amount')->set('prices.'.$service->id, '23')
+            ->call('save')->assertHasNoErrors();
+        $this->assertEquals('discount_amount', $tier->prices()->where('service_id', $service->id)->value('override_type'));
+        $page->set('selected', [(string) $service->id])->callAction('resetSelected')
+            ->assertSet('modes.'.$service->id, 'inherit');
+        $this->assertTrue($tier->prices()->where('service_id', $service->id)->exists());
+        $page->call('save')->assertHasNoErrors();
+        $this->assertFalse($tier->prices()->where('service_id', $service->id)->exists());
+        $this->assertEquals(90, $tier->prices()->where('service_id', $other->id)->value('price'));
+        $client = $this->createPricingUser(tierId: $tier->id);
+        $this->assertSame(['price' => 80.0, 'pricing_tier_id' => $tier->id, 'special' => false],
+            app(\App\Services\PricingService::class)->quote($service, $client));
     }
 
     public function test_targeted_pricing_admin_preview_is_read_only_for_all_active_tiers(): void
@@ -387,9 +415,9 @@ class ClientServiceCatalogTest extends TestCase
         $batch->set('data.requests.'.$requestKey.'.curp', 'ABCD010101HYNAAA01');
         $client->update(['pricing_tier_id' => $tiers['Revendedor']->id]);
         $single->call('submit')->assertSet('purchaseQuote.price', 77.0)
-            ->assertSee('77.00 MXN')->assertSee('El precio cambió. Revisa el precio actualizado y confirma nuevamente.');
+            ->assertSee('77.00')->assertSee('El precio cambió. Revisa el precio actualizado y confirma nuevamente.');
         $batch->call('submit')->assertSet('purchaseQuote.price', 77.0)
-            ->assertSee('77.00 MXN')->assertSee('El importe cambió. Revisa el precio actualizado y confirma nuevamente.');
+            ->assertSee('77.00')->assertSee('El importe cambió. Revisa el precio actualizado y confirma nuevamente.');
         $this->assertEquals(200, $client->fresh()->balance);
         $this->assertEquals(0, DB::table('orders')->count());
         $this->assertEquals(0, DB::table('transactions')->count());

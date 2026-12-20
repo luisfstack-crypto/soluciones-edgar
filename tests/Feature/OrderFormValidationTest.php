@@ -121,18 +121,21 @@ class OrderFormValidationTest extends TestCase
         $docMx->shouldReceive('missingFields')->andReturn([]);
         $docMx->shouldReceive('buildFormData')->andReturn([]);
         $docMx->shouldReceive('createOrder')->once()->andThrow(new \RuntimeException('Unavailable'));
+        (require database_path('migrations/2026_12_17_000001_create_pricing_tiers.php'))->up();
+        (require database_path('migrations/2026_12_19_000001_add_service_tier_price_overrides.php'))->up();
+        $tier = \App\Models\PricingTier::create(['name' => 'Default', 'base_discount_pct' => 20, 'is_default' => true]);
         $user = User::create(['name' => 'Buyer', 'email' => 'buyer@example.test', 'balance' => 100, 'is_admin' => false]);
-        $service = Service::create(['code' => 'localizar-nss', 'price' => 10]);
+        $service = Service::create(['code' => 'localizar-nss', 'price' => 12.50]);
         $this->actingAs($user);
         $page = app(BuyService::class);
         $page->service = $service;
         $page->purchaseQuote = ['service_id' => $service->id] + app(\App\Services\PricingService::class)->quote($service, $user);
         $page->form->fill(['input_data' => ['curp' => 'ABCD010101HYNAAA01']]);
-        $service->update(['price' => 12]);
+        $service->update(['price' => 15]);
         $page->submit();
         $this->assertSame(0, Order::count());
         $this->assertEquals(100, $user->fresh()->balance);
-        $service->update(['price' => 10]);
+        $service->update(['price' => 12.50]);
         $page->submit();
         $this->assertSame(0, Order::count());
         $page->submit();
@@ -150,6 +153,9 @@ class OrderFormValidationTest extends TestCase
         $this->assertEquals(90, $user->fresh()->balance);
         $this->assertEquals(1, DB::table('transactions')->where('type', 'purchase')->count());
         $this->assertNotNull(Order::first()->idempotency_key);
+        $this->assertEquals(10, Order::first()->price_at_purchase);
+        $this->assertEquals($tier->id, Order::first()->pricing_tier_id);
+        $this->assertEquals(12.50, Order::first()->service_price_snapshot);
     }
 
     public function test_safety_batch_retry_and_permanent_failure_settle_once(): void
@@ -668,6 +674,7 @@ class OrderFormValidationTest extends TestCase
     {
         (require database_path('migrations/2026_12_17_000001_create_pricing_tiers.php'))->up();
         (new \Database\Seeders\PricingTierSeeder())->run();
+        (require database_path('migrations/2026_12_19_000001_add_service_tier_price_overrides.php'))->up();
         \Illuminate\Support\Facades\Bus::fake();
 
         $tier = \App\Models\PricingTier::where('seed_key', 'reseller')->firstOrFail();
@@ -676,7 +683,7 @@ class OrderFormValidationTest extends TestCase
             'is_admin' => false, 'pricing_tier_id' => $tier->id,
         ]);
         $service = Service::create(['code' => 'localizar-nss', 'price' => 20, 'cost' => 8]);
-        $service->tierPrices()->create(['pricing_tier_id' => $tier->id, 'price' => 16]);
+        app(\App\Services\PricingService::class)->saveOverride($service, $tier, 'discount_amount', 4);
         $this->actingAs($user);
 
         $page = app(BuyBatchService::class);
@@ -688,28 +695,25 @@ class OrderFormValidationTest extends TestCase
         $page->purchaseQuote = ['service_id' => $service->id] + app(\App\Services\PricingService::class)->quote($service, $user);
         $page->quotedQuantity = 2;
 
-        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['price' => 17]);
-        try {
-            $page->submit();
-            $this->fail('A changed price was accepted.');
-        } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('data.requests', $exception->errors());
-        }
+        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['override_value' => 3]);
+        $page->submit();
+        $this->assertTrue($page->quoteChanged);
+        $this->assertSame(17.0, $page->purchaseQuote['price']);
+        $this->assertArrayHasKey('data.requests', $page->getErrorBag()->messages());
         $this->assertEquals(32, $user->fresh()->balance);
         $this->assertSame(0, DB::table('transactions')->count());
 
-        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['price' => 16]);
-        try {
-            $page->submit();
-            $this->fail('A second changed price was accepted.');
-        } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('data.requests', $exception->errors());
-        }
+        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['override_value' => 4]);
+        $page->submit();
+        $this->assertTrue($page->quoteChanged);
+        $this->assertSame(16.0, $page->purchaseQuote['price']);
+        $this->assertArrayHasKey('data.requests', $page->getErrorBag()->messages());
         $page->submit();
 
         $this->assertEquals(0, $user->fresh()->balance);
         $this->assertDatabaseHas('transactions', ['type' => 'purchase', 'amount' => -32]);
-        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['price' => 18]);
+        $this->assertEquals(2, DB::table('batch_order_settlements')->where('amount', 16)->count());
+        $service->tierPrices()->where('pricing_tier_id', $tier->id)->update(['override_value' => 2]);
         \Illuminate\Support\Facades\Bus::assertBatched(function ($batch) use ($tier) {
             return $batch->jobs->count() === 2 && $batch->jobs->every(
                 fn ($job) => $job->pricingSnapshot['price_at_purchase'] === 16.0

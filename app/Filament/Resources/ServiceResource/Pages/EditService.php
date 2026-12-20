@@ -16,23 +16,27 @@ class EditService extends EditRecord
     public static function tierPriceFields(): array
     {
         $fields = [];
-        foreach (\App\Models\PricingTier::where('is_default', false)->orderBy('sort_order')->get() as $tier) {
-            $fields[] = TextInput::make("tier_prices.{$tier->id}")
-                ->label($tier->name)
-                ->numeric()->minValue(0)->maxValue(99999999.99)->step(0.01)->rule('decimal:0,2')
-                ->placeholder('Precio público')
+        foreach (\App\Models\PricingTier::orderBy('sort_order')->get() as $tier) {
+            $path = "tier_prices.{$tier->id}";
+            $fields[] = \Filament\Forms\Components\Select::make("{$path}.mode")
+                ->label($tier->name)->options(\App\Services\PricingService::MODES)
+                ->default('inherit')->required()->live()
+                ->afterStateUpdated(fn (\Filament\Forms\Set $set) => $set('confirm_losses', false));
+            $fields[] = TextInput::make("{$path}.value")
+                ->label('Valor')->numeric()->minValue(0)->step(0.01)->rule('decimal:0,2')
+                ->visible(fn (\Filament\Forms\Get $get) => $get("{$path}.mode") !== 'inherit')
+                ->required(fn (\Filament\Forms\Get $get) => $get("{$path}.mode") !== 'inherit')
                 ->live(onBlur: true)
                 ->afterStateUpdated(fn (\Filament\Forms\Set $set) => $set('confirm_losses', false));
             $fields[] = \Filament\Forms\Components\Placeholder::make("margin_{$tier->id}")
-                ->label('Ganancia / pérdida')
-                ->content(function (\Filament\Forms\Get $get) use ($tier) {
-                    $price = $get("tier_prices.{$tier->id}") ?? $get('price');
-                    $cost = (float) $get('cost') ?: null;
-                    $margin = app(\App\Services\PricingService::class)->margin((float) $price, $cost);
+                ->label('Precio final / margen')
+                ->content(function (\Filament\Forms\Get $get) use ($tier, $path) {
+                    $service = new Service(['price' => $get('price') ?: 0, 'cost' => $get('cost')]);
+                    $pricing = app(\App\Services\PricingService::class);
+                    $quote = $pricing->calculate($service, $tier, $get("{$path}.mode") ?? 'inherit', is_numeric($get("{$path}.value")) ? (float) $get("{$path}.value") : null);
+                    $margin = $pricing->margin($quote['final_price'], $service->docmxCost());
 
-                    return new \Illuminate\Support\HtmlString($margin === null
-                        ? '<span class="text-warning-600">Costo sin definir</span>'
-                        : '<span class="'.($margin < 0 ? 'text-danger-600' : '').'">$'.number_format($margin, 2).'</span>');
+                    return '$'.number_format($quote['final_price'], 2).' / '.($margin === null ? 'Costo sin definir' : '$'.number_format($margin, 2));
                 });
         }
         return $fields;
@@ -40,7 +44,13 @@ class EditService extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        $data['tier_prices'] = $this->record->tierPrices()->pluck('price', 'pricing_tier_id')->all();
+        $data['tier_prices'] = [];
+        foreach ($this->record->tierPrices()->get() as $override) {
+            $data['tier_prices'][$override->pricing_tier_id] = [
+                'mode' => $override->override_type ?? 'fixed_price',
+                'value' => $override->override_value ?? $override->price,
+            ];
+        }
         $data['confirm_losses'] = false;
         return $data;
     }
@@ -56,13 +66,18 @@ class EditService extends EditRecord
             );
             unset($data['tier_prices'], $data['confirm_losses']);
             $service->update($data);
-            foreach (\App\Models\PricingTier::where('is_default', false)->get() as $tier) {
-                $price = $prices[$tier->id] ?? null;
-                if ($price === null || $price === '') {
-                    $service->tierPrices()->where('pricing_tier_id', $tier->id)->delete();
-                } else {
-                    $service->tierPrices()->updateOrCreate(['pricing_tier_id' => $tier->id], ['price' => $price]);
+            $pricing = app(\App\Services\PricingService::class);
+            foreach (\App\Models\PricingTier::all() as $tier) {
+                $entry = $prices[$tier->id] ?? ['mode' => 'inherit'];
+                $mode = $entry['mode'] ?? 'inherit';
+                $value = $entry['value'] ?? null;
+                $existing = $service->tierPrices()->where('pricing_tier_id', $tier->id)->first();
+                $unchanged = $existing && $mode === ($existing->override_type ?? 'fixed_price')
+                    && (float) $value === (float) ($existing->override_value ?? $existing->price);
+                if (! $unchanged) {
+                    $pricing->validateOverride($service, $mode, $value, "data.tier_prices.{$tier->id}.value");
                 }
+                $pricing->saveOverride($service, $tier, $mode, $mode === 'inherit' ? null : (float) $value);
             }
             return $service;
         });

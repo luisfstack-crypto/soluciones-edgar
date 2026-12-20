@@ -14,6 +14,6 @@ class ManagePricingTiers extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [Actions\CreateAction::make()];
+        return [Actions\CreateAction::make()->mutateFormDataUsing(fn (array $data) => PricingTierResource::validateBaseDiscount($data))];
     }
 }
