@@ -4,23 +4,38 @@ namespace Tests\Feature;
 
 use App\Filament\Dashboard\Pages\BuyBatchService;
 use App\Filament\Dashboard\Pages\BuyService;
+use App\Filament\Dashboard\Resources\OrderResource\Pages\ListOrders;
+use App\Filament\Exports\OrderExporter;
+use App\Filament\Resources\OrderResource\Pages\EditOrder;
+use App\Mail\OrderCompleted;
+use App\Mail\OrderRejected;
 use App\Models\Order;
 use App\Models\Service;
 use App\Models\User;
+use Filament\Actions\Exports\Models\Export;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Livewire\DatabaseNotifications;
+use Filament\Notifications\Notification;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Mockery;
 use Tests\TestCase;
 
 class OrderFormValidationTest extends TestCase
 {
+    private const RAW_REJECTION = 'Error DocMX: Bot Actas Datos: «CFE no reconoce ese número de servicio.» — fallada sola (cfeDatosBotWorker)';
+
+    private const CLIENT_REASON = 'CFE no reconoce ese número de servicio.';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -40,6 +55,7 @@ class OrderFormValidationTest extends TestCase
             $table->id();
             $table->string('name')->default('Test User');
             $table->string('email')->default('test@example.test');
+            $table->timestamp('email_verified_at')->nullable();
             $table->string('password')->default('password');
             $table->decimal('balance', 10, 2)->default(0);
             $table->boolean('is_admin')->default(false);
@@ -53,6 +69,7 @@ class OrderFormValidationTest extends TestCase
             $table->text('description')->nullable();
             $table->decimal('price', 10, 2)->default(60);
             $table->decimal('cost', 10, 2)->default(0);
+            $table->string('processing_time')->nullable();
             $table->boolean('is_active')->default(true);
             $table->boolean('has_schedule')->default(false);
             $table->json('schedule_days')->nullable();
@@ -266,6 +283,87 @@ class OrderFormValidationTest extends TestCase
         $this->assertEquals('pending', Order::findOrFail($id)->status);
         $this->assertEquals(90, $user->fresh()->balance);
         $this->assertEquals(0, DB::table('transactions')->count());
+    }
+
+    public function test_existing_rejection_is_clean_in_client_views_and_exports_and_raw_in_admin(): void
+    {
+        $this->withoutVite();
+        (require database_path('migrations/2026_02_19_233129_create_banners_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000000_add_announcement_acknowledgements.php'))->up();
+        $user = User::create(['email_verified_at' => now()])->refresh();
+        $service = Service::create(['name' => 'Recibo CFE']);
+        $order = Order::findOrFail(DB::table('orders')->insertGetId([
+            'user_id' => $user->id,
+            'service_id' => $service->id,
+            'status' => 'rejected',
+            'admin_notes' => self::RAW_REJECTION,
+        ]));
+
+        foreach ([
+            'Pedido Rechazado' => 'Tu pedido de Recibo CFE ha sido rechazado.',
+            'Pedido Rechazado y Reembolsado' => 'Tu pedido de Recibo CFE no pudo ser completado. Hemos reembolsado $10 a tu cuenta.',
+        ] as $title => $body) {
+            Notification::make()->title($title)->body($body . ' Motivo: ' . self::RAW_REJECTION)->sendToDatabase($user);
+        }
+
+        $this->actingAs($user)->get('/app/orders')->assertOk()->assertSee(self::CLIENT_REASON)
+            ->assertDontSee('cfeDatosBotWorker');
+
+        Filament::setCurrentPanel(Filament::getPanel('dashboard'));
+        Livewire::test(ListOrders::class)
+            ->mountTableAction('view', $order)
+            ->assertSee('Motivo del rechazo')
+            ->assertSee(self::CLIENT_REASON)
+            ->assertDontSee('cfeDatosBotWorker');
+        Livewire::test(DatabaseNotifications::class)
+            ->assertSee('ha sido rechazado. Motivo: ' . self::CLIENT_REASON)
+            ->assertSee('a tu cuenta. Motivo: ' . self::CLIENT_REASON)
+            ->assertDontSee('cfeDatosBotWorker');
+
+        $columnMap = collect(OrderExporter::getColumns())->mapWithKeys(
+            fn ($column): array => [$column->getName() => $column->getLabel()],
+        )->all();
+        $exporter = new OrderExporter(new Export(), $columnMap, []);
+        $row = array_combine(array_keys($columnMap), $exporter($order));
+        self::assertSame(self::CLIENT_REASON, $row['client_notes']);
+        self::assertStringNotContainsString('cfeDatosBotWorker', implode(' ', $row));
+
+        (new OrderRejected($order))->assertSeeInHtml(self::CLIENT_REASON)->assertDontSeeInHtml('cfeDatosBotWorker');
+        $completedOrder = clone $order;
+        $completedOrder->status = 'completed';
+        (new OrderCompleted($completedOrder))->assertSeeInHtml(self::CLIENT_REASON)->assertDontSeeInHtml('cfeDatosBotWorker');
+
+        $admin = User::create(['email' => 'admin@example.test', 'email_verified_at' => now(), 'is_admin' => true])->refresh();
+        $this->actingAs($admin)->get("/admin/orders/{$order->id}/edit")
+            ->assertOk()
+            ->assertSee('cfeDatosBotWorker');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Livewire::test(EditOrder::class, ['record' => $order->id])
+            ->assertFormSet(['admin_notes' => self::RAW_REJECTION]);
+        self::assertSame(self::RAW_REJECTION, $order->fresh()->admin_notes);
+        self::assertStringContainsString(self::RAW_REJECTION, $user->notifications()->firstOrFail()->data['body']);
+    }
+
+    public function test_rejection_delivers_clean_notification_and_email(): void
+    {
+        Mail::fake();
+        $user = User::create(['balance' => 90, 'email' => 'client@example.test']);
+        $service = Service::create(['name' => 'Recibo CFE']);
+
+        foreach ([0, 10] as $price) {
+            $order = Order::findOrFail(DB::table('orders')->insertGetId([
+                'user_id' => $user->id, 'service_id' => $service->id, 'status' => 'pending', 'price_at_purchase' => $price,
+            ]));
+            $order->update(['status' => 'rejected', 'admin_notes' => self::RAW_REJECTION]);
+        }
+
+        $notifications = $user->notifications()->get()->pluck('data.body', 'data.title');
+        self::assertSame('Tu pedido de Recibo CFE ha sido rechazado. Motivo: ' . self::CLIENT_REASON, $notifications['Pedido Rechazado']);
+        self::assertSame('Tu pedido de Recibo CFE no pudo ser completado. Hemos reembolsado $10 a tu cuenta. Motivo: ' . self::CLIENT_REASON, $notifications['Pedido Rechazado y Reembolsado']);
+        Mail::assertSentCount(2);
+        Mail::assertSent(OrderRejected::class, fn (OrderRejected $mail): bool => $mail->hasTo($user->email));
+        $this->assertDatabaseCount('transactions', 1);
+        $this->assertEquals(100, $user->fresh()->balance);
     }
 
     public function test_safety_adjustment_uses_current_balance_and_ledger(): void

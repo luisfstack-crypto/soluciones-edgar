@@ -22,6 +22,9 @@ class OrderExporter extends Exporter
                 ->label('Servicio'),
             ExportColumn::make('status')
                 ->label('Estado'),
+            ExportColumn::make('client_notes')
+                ->label('Motivo del rechazo')
+                ->state(fn (Order $record): ?string => $record->status === 'rejected' ? $record->client_notes : null),
             ExportColumn::make('created_at')
                 ->label('Fecha'),
             ExportColumn::make('price_at_purchase')

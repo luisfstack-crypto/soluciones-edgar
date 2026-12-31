@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\DocMxErrorSanitizer;
 use App\Services\DocMxOrderUpdate;
 use App\Services\DocMxService;
 use Illuminate\Database\Eloquent\Model;
@@ -57,6 +58,13 @@ class Order extends Model
     public function isTerminal(): bool
     {
         return in_array($this->status, ['completed', 'rejected'], true);
+    }
+
+    public function getClientNotesAttribute(): ?string
+    {
+        return $this->status === 'rejected'
+            ? DocMxErrorSanitizer::rejectionReason($this->admin_notes)
+            : DocMxErrorSanitizer::sanitize($this->admin_notes);
     }
 
     protected static function booted(): void

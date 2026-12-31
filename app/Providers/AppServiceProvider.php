@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Notifications\ClientSafeFilamentNotification;
+use Filament\Notifications\Notification;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
@@ -15,6 +17,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(Notification::class, ClientSafeFilamentNotification::class);
+
         if (app()->environment('production') || str_starts_with((string) config('app.url'), 'https://')) {
             \Illuminate\Support\Facades\URL::forceScheme('https');
         }

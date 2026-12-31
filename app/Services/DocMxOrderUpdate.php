@@ -128,6 +128,13 @@ final readonly class DocMxOrderUpdate
             return [$advances, $this->canRecoverDocument($current)];
         });
 
+        if ($advances && $this->status === 'rejected') {
+            Log::warning('DocMX rejected the order.', [
+                'order_id' => $order->getKey(),
+                'provider_error' => $this->errorMessage,
+            ]);
+        }
+
         if (! $recoverDocument) {
             return $advances;
         }

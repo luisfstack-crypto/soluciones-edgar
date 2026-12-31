@@ -18,12 +18,12 @@
             <p style="margin:0;font-size:14px;color:#475569;">Descarga el resultado oficial de tu trámite y consérvalo.</p>
         </td></tr>
     </table>
-    @if($order->admin_notes)
+    @if($order->client_notes)
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;">
             <tr><td height="16" style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr>
             <tr><td bgcolor="#eef2ff" style="padding:16px;border-left:4px solid #4338ca;color:#334155;word-wrap:break-word;">
                 <p style="margin:0 0 8px;color:#4338ca;font-weight:bold;">Nota del administrador</p>
-                <p style="margin:0;">{{ $order->admin_notes }}</p>
+                <p style="margin:0;">{{ $order->client_notes }}</p>
             </td></tr>
         </table>
     @endif

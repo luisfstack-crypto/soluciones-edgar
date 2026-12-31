@@ -58,11 +58,11 @@ class OrderResource extends Resource
                                 'rejected' => 'Rechazado',
                                 default => $state,
                             }),
-                        Forms\Components\Textarea::make('admin_notes')
-                             ->label('Notas del Administrador')
-                             ->rows(4)
-                             ->disabled()
-                             ->visible(fn ($record) => $record && $record->admin_notes),
+                        Forms\Components\Textarea::make('client_notes')
+                            ->label('Nota del trámite')
+                            ->rows(4)
+                            ->disabled()
+                            ->visible(fn (?Order $record): bool => filled($record?->client_notes)),
                     ])
             ]);
     }
@@ -98,6 +98,9 @@ class OrderResource extends Resource
                                 'rejected'   => 'Rechazado',
                                 default      => $state,
                             }),
+                        TextEntry::make('client_notes')
+                            ->label(fn (Order $record): string => $record->status === 'rejected' ? 'Motivo del rechazo' : 'Nota del trámite')
+                            ->visible(fn (?Order $record): bool => filled($record?->client_notes)),
                     ]),
 
                 // ── Section 2: Order details ──────────────────────────────────
@@ -226,7 +229,7 @@ class OrderResource extends Resource
                         'rejected' => 'Rechazado',
                         default => $state,
                     })
-                    ->description(fn (Order $record): string => (string) ($record->admin_notes ?? '')),
+                    ->description(fn (Order $record): ?string => $record->client_notes),
                 Tables\Columns\ViewColumn::make('processing_timer')
                     ->extraCellAttributes(['data-se-label' => 'Tiempo'])
                     ->label('Tiempo')
@@ -261,6 +264,12 @@ class OrderResource extends Resource
                 ViewAction::make('view')
                     ->label('Detalle')
                     ->color('gray')
+                    ->mutateRecordDataUsing(function (array $data, Order $record): array {
+                        unset($data['admin_notes']);
+                        $data['client_notes'] = $record->client_notes;
+
+                        return $data;
+                    })
                     ->modalHeading('Detalle de Orden'),
 
                 // ── Descargar ─────────────────────────────────────────────────

@@ -140,6 +140,28 @@ class DocMxOrderStatusTest extends TestCase
         $this->assertDatabaseHas('orders', ['id' => $orderId, 'status' => $terminal]);
     }
 
+    public function test_webhook_rejection_preserves_provider_diagnostics_and_exposes_a_clean_client_reason(): void
+    {
+        Log::spy();
+        $orderId = DB::table('orders')->insertGetId(['status' => 'processing']);
+        $providerError = 'Bot Actas Datos: «CFE no reconoce ese número de servicio.» — fallada sola (cfeDatosBotWorker)';
+
+        $this->sendWebhook([
+            'event' => 'order.rejected',
+            'external_order_id' => $orderId,
+            'error_message' => $providerError,
+        ])->assertOk();
+
+        $order = Order::findOrFail($orderId);
+        self::assertSame('rejected', $order->status);
+        self::assertSame('Error DocMX: ' . $providerError, $order->admin_notes);
+        self::assertSame('CFE no reconoce ese número de servicio.', $order->client_notes);
+        Log::shouldHaveReceived('warning')->once()->with('DocMX rejected the order.', [
+            'order_id' => $orderId,
+            'provider_error' => $providerError,
+        ]);
+    }
+
     public function test_creation_response_cannot_overwrite_a_webhook_that_arrives_first(): void
     {
         Http::fake(['*/api/b2b/orders' => function ($request) {

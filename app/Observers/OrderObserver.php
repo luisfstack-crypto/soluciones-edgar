@@ -2,8 +2,11 @@
 
 namespace App\Observers;
 
+use App\Mail\OrderRejected;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class OrderObserver
@@ -117,6 +120,7 @@ class OrderObserver
     {
         if ($order->wasChanged('status') && $order->status === 'rejected') {
             $refundAmount = $order->price_at_purchase ?? $order->service->price;
+            $reason = $order->client_notes;
             
             if ($refundAmount > 0) {
                 \Filament\Notifications\Notification::make()
@@ -127,7 +131,7 @@ class OrderObserver
 
                 \Filament\Notifications\Notification::make()
                     ->title('Pedido Rechazado y Reembolsado')
-                    ->body("Tu pedido de {$order->service->name} no pudo ser completado. Hemos reembolsado \${$refundAmount} a tu cuenta. Motivo: " . ($order->admin_notes ?? 'No especificado'))
+                    ->body("Tu pedido de {$order->service->name} no pudo ser completado. Hemos reembolsado \${$refundAmount} a tu cuenta. Motivo: {$reason}")
                     ->danger()
                     ->actions([
                         \Filament\Notifications\Actions\Action::make('view')
@@ -138,10 +142,21 @@ class OrderObserver
             } else {
                  \Filament\Notifications\Notification::make()
                     ->title('Pedido Rechazado')
-                    ->body("Tu pedido de {$order->service->name} ha sido rechazado. " . ($order->admin_notes ? "Motivo: {$order->admin_notes}" : ""))
+                    ->body("Tu pedido de {$order->service->name} ha sido rechazado. Motivo: {$reason}")
                     ->danger()
                     ->sendToDatabase($order->user);
             }
+
+            $order->getConnection()->afterCommit(function () use ($order): void {
+                try {
+                    Mail::to($order->user->email)->send(new OrderRejected($order));
+                } catch (\Throwable $exception) {
+                    Log::error('Could not send the order rejection email.', [
+                        'order_id' => $order->id,
+                        'exception_type' => $exception::class,
+                    ]);
+                }
+            });
         }
 
         if ($order->wasChanged('status') && $order->status === 'processing') {
